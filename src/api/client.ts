@@ -55,6 +55,17 @@ apiClient.interceptors.response.use(
   },
 )
 
+export function getApiErrorCode(error: unknown): string | undefined {
+  if (!axios.isAxiosError(error)) return undefined
+  const data = error.response?.data as any
+  const code =
+    (data && typeof data === 'object' && typeof data.code === 'string' ? data.code : undefined) ||
+    (data && typeof data === 'object' && data.detail && typeof data.detail === 'object' && typeof data.detail.code === 'string'
+      ? data.detail.code
+      : undefined)
+  return code
+}
+
 export function getApiErrorMessage(error: unknown): string {
   if (!axios.isAxiosError(error)) {
     return 'Ocurrió un error inesperado.'
@@ -65,14 +76,18 @@ export function getApiErrorMessage(error: unknown): string {
     | { detail?: string | { code?: string; message?: string }; code?: string; message?: string }
     | undefined
 
-  const code =
-    (data && typeof data === 'object' && 'code' in data ? (data as { code?: string }).code : undefined) ||
-    (data && typeof data === 'object' && 'detail' in data && data.detail && typeof data.detail === 'object' && 'code' in (data.detail as any)
-      ? (data.detail as { code?: string }).code
-      : undefined)
+  const code = getApiErrorCode(error)
 
   if (code === 'PDF_RENDERER_UNAVAILABLE') {
     return 'El generador de PDF no está disponible en este entorno local. En producción funcionará correctamente.'
+  }
+
+  if (code === 'UNSUPPORTED_INTERPOLATION_METHOD') {
+    return 'El método Kriging estará disponible próximamente. Por ahora use IDW.'
+  }
+
+  if (code === 'NO_MEASUREMENTS_FOUND') {
+    return 'No hay mediciones para la fecha seleccionada.'
   }
 
   const detail = data && typeof data === 'object' && 'detail' in data ? (data as { detail?: unknown }).detail : undefined

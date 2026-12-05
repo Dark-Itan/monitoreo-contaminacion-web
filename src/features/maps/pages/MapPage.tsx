@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { NavigationControl, useControl } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
@@ -14,14 +14,15 @@ import { useUiStore } from '@/store/ui.store'
 import { useHeatmap, useCriticalZones } from '../hooks/useMaps'
 import { downloadHeatmapPdf, type InterpolationMethod } from '../api/maps.api'
 import { toast } from 'sonner'
-import { getApiErrorMessage } from '@/api/client'
+import { getApiErrorCode, getApiErrorMessage } from '@/api/client'
 
 type HeatPoint = { position: [number, number]; weight: number }
 
 const DEFAULT_VIEW = { longitude: -78.4678, latitude: -0.1807, zoom: 11, pitch: 0, bearing: 0 }
 
-function todayUtcDate() {
-  return new Date().toISOString().slice(0, 10)
+function defaultMapDate() {
+  // Fecha con datos de prueba en la BD para mostrar el heatmap por defecto.
+  return '2020-12-04'
 }
 
 function buildHeatPoints(grid: number[][], bounds: { min_lat: number; max_lat: number; min_lon: number; max_lon: number }): HeatPoint[] {
@@ -56,7 +57,7 @@ function DeckGLOverlay(props: { layers: any[]; getTooltip: any }) {
 export function MapPage() {
   const theme = useUiStore((s) => s.theme)
   const [pollutant, setPollutant] = useState<Pollutant>('PM25')
-  const [date, setDate] = useState(todayUtcDate())
+  const [date, setDate] = useState(defaultMapDate())
   const [method, setMethod] = useState<InterpolationMethod>('IDW')
   const [resolution, setResolution] = useState(50)
   const [threshold, setThreshold] = useState(150)
@@ -66,9 +67,23 @@ export function MapPage() {
   const [downloading, setDownloading] = useState(false)
   const [viewState, setViewState] = useState(DEFAULT_VIEW)
 
-  const params = useMemo(() => ({ pollutant, date, method, resolution }), [pollutant, date, method, resolution])
-  const { data, isLoading, isError, refetch, isFetching } = useHeatmap(params)
-  const { data: critical } = useCriticalZones({ pollutant, date, threshold })
+  const [applied, setApplied] = useState({
+    pollutant: 'PM25' as Pollutant,
+    date: defaultMapDate(),
+    method: 'IDW' as InterpolationMethod,
+    resolution: 50,
+    threshold: 150,
+  })
+
+  const params = useMemo(
+    () => ({ pollutant: applied.pollutant, date: applied.date, method: applied.method, resolution: applied.resolution }),
+    [applied.pollutant, applied.date, applied.method, applied.resolution],
+  )
+  const { data, isLoading, isError, error, refetch, isFetching } = useHeatmap(params)
+  const { data: critical } = useCriticalZones({ pollutant: applied.pollutant, date: applied.date, threshold: applied.threshold })
+  const errorCode = getApiErrorCode(error)
+  const noMeasurements = errorCode === 'NO_MEASUREMENTS_FOUND'
+  const unsupportedMethod = errorCode === 'UNSUPPORTED_INTERPOLATION_METHOD'
 
   useEffect(() => {
     if (!data?.bounds) return
@@ -83,12 +98,12 @@ export function MapPage() {
   }, [data?.bounds?.min_lat, data?.bounds?.max_lat, data?.bounds?.min_lon, data?.bounds?.max_lon])
 
   const heatPoints = useMemo(() => {
-    if (!data) return []
+    if (!data || noMeasurements) return []
     return buildHeatPoints(data.grid as unknown as number[][], data.bounds)
-  }, [data])
+  }, [data, noMeasurements])
 
-  const stationPoints = data?.stations ?? []
-  const criticalPoints = critical?.zones ?? []
+  const stationPoints = !noMeasurements ? (data?.stations ?? []) : []
+  const criticalPoints = !noMeasurements ? (critical?.zones ?? []) : []
 
   const layers = useMemo(() => {
     const list: any[] = []
@@ -165,6 +180,42 @@ export function MapPage() {
     return list
   }, [heatPoints, stationPoints, criticalPoints, showHeatmap, showStations, resolution, theme])
 
+  const lastToastErrorRef = useRef<string | null>(null)
+
+  const handleRefresh = async () => {
+    const next = { pollutant, date, method, resolution, threshold }
+    const changed = JSON.stringify(next) !== JSON.stringify(applied)
+    if (changed) {
+      setApplied(next)
+      return
+    }
+    const result = await refetch()
+    if (result.error) {
+      const code = getApiErrorCode(result.error)
+      if (code === 'UNSUPPORTED_INTERPOLATION_METHOD') {
+        toast.info('El método Kriging estará disponible próximamente. Por ahora use IDW.')
+        return
+      }
+      if (code === 'NO_MEASUREMENTS_FOUND') return
+      toast.error(getApiErrorMessage(result.error))
+    }
+  }
+
+  useEffect(() => {
+    if (!error) {
+      lastToastErrorRef.current = null
+      return
+    }
+    const code = getApiErrorCode(error)
+    const key = `${code ?? 'unknown'}-${applied.method}-${applied.date}-${applied.pollutant}`
+    if (lastToastErrorRef.current === key) return
+    if (code === 'UNSUPPORTED_INTERPOLATION_METHOD') {
+      toast.info('El método Kriging estará disponible próximamente. Por ahora use IDW.')
+      lastToastErrorRef.current = key
+    }
+    // NO_MEASUREMENTS_FOUND: sin toast rojo, solo panel amigable.
+  }, [error, applied.method, applied.date, applied.pollutant])
+
   const handleDownload = async () => {
     try {
       setDownloading(true)
@@ -172,7 +223,7 @@ export function MapPage() {
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `heatmap-${pollutant}-${date}.pdf`
+      a.download = `heatmap-${applied.pollutant}-${applied.date}.pdf`
       document.body.appendChild(a)
       a.click()
       a.remove()
@@ -255,14 +306,37 @@ export function MapPage() {
               </div>
 
               <div className="flex gap-2 pt-1">
-                <Button variant="secondary" fullWidth onClick={() => refetch()} loading={isFetching} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
+                <Button variant="secondary" fullWidth onClick={handleRefresh} loading={isFetching} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
                 <Button variant="outline" fullWidth onClick={handleDownload} loading={downloading} leftIcon={<Download className="h-4 w-4" />}>PDF</Button>
               </div>
 
               <div className="text-xs text-fg-muted space-y-1 pt-1 border-t border-border">
-                <p><span className="text-fg">Estado:</span> {isLoading ? 'Cargando...' : isError ? 'Error al cargar' : data ? 'Datos cargados' : 'Sin consulta'}</p>
-                {data && <p><span className="text-fg">Puntos grid:</span> {heatPoints.length} · <span className="text-fg">Estaciones:</span> {stationPoints.length}</p>}
-                {data && <p><span className="text-fg">Interpolado:</span> {data.is_interpolated ? 'Sí' : 'No'} · <span className="text-fg">Método:</span> {data.method}</p>}
+                <p>
+                  <span className="text-fg">Estado:</span>{' '}
+                  {isLoading
+                    ? 'Cargando...'
+                    : noMeasurements
+                      ? 'Sin mediciones para esta fecha'
+                      : unsupportedMethod
+                        ? 'Método no disponible (use IDW)'
+                        : isError
+                          ? 'Error al cargar'
+                          : data
+                            ? 'Datos cargados'
+                            : 'Sin consulta'}
+                </p>
+                {noMeasurements && (
+                  <p className="text-warning">No hay mediciones para la fecha seleccionada.</p>
+                )}
+                {unsupportedMethod && (
+                  <p className="text-warning">El método Kriging estará disponible próximamente. Por ahora use IDW.</p>
+                )}
+                {data && !noMeasurements && (
+                  <>
+                    <p><span className="text-fg">Puntos grid:</span> {heatPoints.length} · <span className="text-fg">Estaciones:</span> {stationPoints.length}</p>
+                    <p><span className="text-fg">Interpolado:</span> {data.is_interpolated ? 'Sí' : 'No'} · <span className="text-fg">Método:</span> {data.method}</p>
+                  </>
+                )}
                 {critical && <p><span className="text-fg">Zonas críticas:</span> {critical.zones.length}</p>}
               </div>
             </div>
@@ -289,15 +363,25 @@ export function MapPage() {
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         <Badge variant="primary" className="bg-surface/90 backdrop-blur-md border-primary/20 shadow-card">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          {POLLUTANT_LABELS[pollutant]} · {date}
+          {POLLUTANT_LABELS[applied.pollutant]} · {applied.date}
         </Badge>
-        {isError && (
+        {noMeasurements && (
+          <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[280px]">
+            No hay mediciones para la fecha seleccionada.
+          </div>
+        )}
+        {unsupportedMethod && (
+          <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[280px]">
+            El método Kriging estará disponible próximamente. Por ahora use IDW.
+          </div>
+        )}
+        {isError && !noMeasurements && !unsupportedMethod && (
           <div className="rounded-lg border border-danger/30 bg-danger-soft/95 backdrop-blur px-3 py-2 text-xs text-danger flex items-center gap-2 shadow-card">
             <AlertTriangle className="h-4 w-4" />
             No se pudo cargar el heatmap.
           </div>
         )}
-        {!isLoading && data && heatPoints.length === 0 && (
+        {!isLoading && !isError && data && heatPoints.length === 0 && (
           <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[260px]">
             No hay datos de grid para mostrar en esta fecha/contaminante.
           </div>

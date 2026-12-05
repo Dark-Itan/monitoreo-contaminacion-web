@@ -121,6 +121,17 @@
   :focus:not(:focus-visible) {
     outline: none;
   }
+
+  /* Date input calendar icon alignment */
+  input[type="date"] {
+    position: relative;
+  }
+  input[type="date"]::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 1rem;
+    cursor: pointer;
+    opacity: 0.7;
+  }
 }
 
 @layer utilities {
