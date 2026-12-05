@@ -1,10 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
-import Map, { NavigationControl } from 'react-map-gl/maplibre'
-import DeckGL from '@deck.gl/react'
+import Map, { NavigationControl, useControl } from 'react-map-gl/maplibre'
+import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle } from 'lucide-react'
-import 'maplibre-gl/dist/maplibre-gl.css'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -19,7 +18,7 @@ import { getApiErrorMessage } from '@/api/client'
 
 type HeatPoint = { position: [number, number]; weight: number }
 
-const DEFAULT_CENTER = { longitude: -78.4678, latitude: -0.1807, zoom: 11 }
+const DEFAULT_VIEW = { longitude: -78.4678, latitude: -0.1807, zoom: 11, pitch: 0, bearing: 0 }
 
 function todayUtcDate() {
   return new Date().toISOString().slice(0, 10)
@@ -48,6 +47,12 @@ const METHOD_OPTIONS = [
   { value: 'KRIGING', label: 'Kriging' },
 ]
 
+function DeckGLOverlay(props: { layers: any[]; getTooltip: any }) {
+  const overlay = useControl(() => new MapboxOverlay({ interleaved: true }))
+  overlay.setProps(props)
+  return null
+}
+
 export function MapPage() {
   const theme = useUiStore((s) => s.theme)
   const [pollutant, setPollutant] = useState<Pollutant>('PM25')
@@ -59,12 +64,11 @@ export function MapPage() {
   const [showHeatmap, setShowHeatmap] = useState(true)
   const [panelOpen, setPanelOpen] = useState(true)
   const [downloading, setDownloading] = useState(false)
+  const [viewState, setViewState] = useState(DEFAULT_VIEW)
 
   const params = useMemo(() => ({ pollutant, date, method, resolution }), [pollutant, date, method, resolution])
   const { data, isLoading, isError, refetch, isFetching } = useHeatmap(params)
   const { data: critical } = useCriticalZones({ pollutant, date, threshold })
-
-  const [viewState, setViewState] = useState(DEFAULT_CENTER)
 
   useEffect(() => {
     if (!data?.bounds) return
@@ -137,7 +141,6 @@ export function MapPage() {
           getTextAnchor: 'start',
           getAlignmentBaseline: 'bottom',
           getPixelOffset: [10, -8],
-          background: false,
           fontFamily: 'Inter, sans-serif',
         }),
       )
@@ -182,33 +185,36 @@ export function MapPage() {
     }
   }
 
-  const mapStyle = theme === 'dark'
-    ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
-    : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
+  const mapStyle =
+    theme === 'dark'
+      ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+      : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
 
   return (
-    <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden rounded-none lg:rounded-none">
+    <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden">
       <div className="absolute inset-0">
-        <DeckGL
-          viewState={viewState}
-          onViewStateChange={(e: any) => setViewState(e.viewState)}
-          controller
-          layers={layers}
-          getTooltip={({ object }: any) => {
-            if (!object) return null
-            if (object.name && object.value !== undefined) {
-              return { text: `${object.name}\n${POLLUTANT_LABELS[pollutant]}: ${Number(object.value).toFixed(2)}` }
-            }
-            if (object.max_value !== undefined) {
-              return { text: `Zona crítica\nMáx: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
-            }
-            return null
-          }}
+        <Map
+          {...viewState}
+          onMove={(evt) => setViewState(evt.viewState)}
+          mapStyle={mapStyle}
+          attributionControl={false}
+          reuseMaps
         >
-          <Map reuseMaps mapStyle={mapStyle} attributionControl={false}>
-            <NavigationControl position="bottom-right" showCompass={false} />
-          </Map>
-        </DeckGL>
+          <NavigationControl position="bottom-right" showCompass={false} />
+          <DeckGLOverlay
+            layers={layers}
+            getTooltip={({ object }: any) => {
+              if (!object) return null
+              if (object.name && object.value !== undefined) {
+                return { text: `${object.name}\n${POLLUTANT_LABELS[pollutant]}: ${Number(object.value).toFixed(2)}` }
+              }
+              if (object.max_value !== undefined) {
+                return { text: `Zona crítica\nMáx: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
+              }
+              return null
+            }}
+          />
+        </Map>
       </div>
 
       {/* Panel flotante */}
@@ -270,10 +276,8 @@ export function MapPage() {
           <p className="text-xs font-semibold text-fg mb-3 flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-primary" />Leyenda</p>
           <div className="space-y-2">
             <div>
-              <div className="h-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-emerald-300 via-yellow-300 via-orange-400 to-red-500" />
-              <div className="mt-1 flex justify-between text-[10px] text-fg-muted">
-                <span>Bajo</span><span>Alto</span>
-              </div>
+              <div className="h-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-yellow-300 via-orange-400 to-red-500" />
+              <div className="mt-1 flex justify-between text-[10px] text-fg-muted"><span>Bajo</span><span>Alto</span></div>
             </div>
             <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />Estación de monitoreo</div>
             <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crítica (centroide)</div>
@@ -281,7 +285,7 @@ export function MapPage() {
         </Card>
       </div>
 
-      {/* Estado / aviso */}
+      {/* Estado */}
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         <Badge variant="primary" className="bg-surface/90 backdrop-blur-md border-primary/20 shadow-card">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />

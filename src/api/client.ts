@@ -3,6 +3,18 @@ import { env } from '@/lib/env'
 import { useAuthStore } from '@/store/auth.store'
 import type { HTTPValidationError } from './types'
 
+async function normalizeBlobErrorData(data: unknown): Promise<unknown> {
+  if (typeof Blob !== 'undefined' && data instanceof Blob) {
+    try {
+      const text = await data.text()
+      return JSON.parse(text)
+    } catch {
+      return data
+    }
+  }
+  return data
+}
+
 export const apiClient = axios.create({
   baseURL: env.apiUrl,
   headers: {
@@ -22,7 +34,11 @@ apiClient.interceptors.request.use((config) => {
 
 apiClient.interceptors.response.use(
   (response) => response,
-  (error: AxiosError<HTTPValidationError | { detail?: string }>) => {
+  async (error: AxiosError<HTTPValidationError | { detail?: string; code?: string }>) => {
+    if (error.response?.data) {
+      error.response.data = (await normalizeBlobErrorData(error.response.data)) as any
+    }
+
     if (error.response?.status === 401) {
       const { token, clearSession } = useAuthStore.getState()
       const isOnLogin = window.location.pathname === '/login'
@@ -44,10 +60,32 @@ export function getApiErrorMessage(error: unknown): string {
     return 'Ocurrió un error inesperado.'
   }
 
-  const data = error.response?.data as HTTPValidationError | { detail?: string } | undefined
-  const detail = data?.detail
+  const data = error.response?.data as
+    | HTTPValidationError
+    | { detail?: string | { code?: string; message?: string }; code?: string; message?: string }
+    | undefined
+
+  const code =
+    (data && typeof data === 'object' && 'code' in data ? (data as { code?: string }).code : undefined) ||
+    (data && typeof data === 'object' && 'detail' in data && data.detail && typeof data.detail === 'object' && 'code' in (data.detail as any)
+      ? (data.detail as { code?: string }).code
+      : undefined)
+
+  if (code === 'PDF_RENDERER_UNAVAILABLE') {
+    return 'El generador de PDF no está disponible en este entorno local. En producción funcionará correctamente.'
+  }
+
+  const detail = data && typeof data === 'object' && 'detail' in data ? (data as { detail?: unknown }).detail : undefined
 
   if (typeof detail === 'string') return detail
+
+  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+    const detailObj = detail as { message?: string; code?: string }
+    if (detailObj.code === 'PDF_RENDERER_UNAVAILABLE') {
+      return 'El generador de PDF no está disponible en este entorno local. En producción funcionará correctamente.'
+    }
+    if (typeof detailObj.message === 'string' && detailObj.message) return detailObj.message
+  }
 
   if (Array.isArray(detail) && detail.length > 0) {
     // FastAPI validation errors: [{ loc, msg, type }]
