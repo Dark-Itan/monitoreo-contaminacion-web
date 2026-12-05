@@ -1,12 +1,310 @@
-import { Map } from 'lucide-react'
-import { ComingSoonPage } from '@/components/shared/ComingSoonPage'
+import { useEffect, useMemo, useState } from 'react'
+import Map, { NavigationControl } from 'react-map-gl/maplibre'
+import DeckGL from '@deck.gl/react'
+import { HeatmapLayer } from '@deck.gl/aggregation-layers'
+import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle } from 'lucide-react'
+import 'maplibre-gl/dist/maplibre-gl.css'
+import { Button } from '@/components/ui/button'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Card } from '@/components/ui/card'
+import { Badge } from '@/components/ui/badge'
+import { POLLUTANTS, POLLUTANT_LABELS, type Pollutant } from '@/lib/constants'
+import { useUiStore } from '@/store/ui.store'
+import { useHeatmap, useCriticalZones } from '../hooks/useMaps'
+import { downloadHeatmapPdf, type InterpolationMethod } from '../api/maps.api'
+import { toast } from 'sonner'
+import { getApiErrorMessage } from '@/api/client'
+
+type HeatPoint = { position: [number, number]; weight: number }
+
+const DEFAULT_CENTER = { longitude: -78.4678, latitude: -0.1807, zoom: 11 }
+
+function todayUtcDate() {
+  return new Date().toISOString().slice(0, 10)
+}
+
+function buildHeatPoints(grid: number[][], bounds: { min_lat: number; max_lat: number; min_lon: number; max_lon: number }): HeatPoint[] {
+  const rows = grid.length
+  const cols = grid[0]?.length ?? 0
+  if (!rows || !cols) return []
+  const points: HeatPoint[] = []
+  for (let r = 0; r < rows; r++) {
+    const row = grid[r]
+    for (let c = 0; c < cols; c++) {
+      const value = Number(row[c] ?? 0)
+      if (!Number.isFinite(value) || value <= 0) continue
+      const lat = bounds.min_lat + ((r + 0.5) * (bounds.max_lat - bounds.min_lat)) / rows
+      const lon = bounds.min_lon + ((c + 0.5) * (bounds.max_lon - bounds.min_lon)) / cols
+      points.push({ position: [lon, lat], weight: value })
+    }
+  }
+  return points
+}
+
+const METHOD_OPTIONS = [
+  { value: 'IDW', label: 'IDW (Inverso a la distancia)' },
+  { value: 'KRIGING', label: 'Kriging' },
+]
 
 export function MapPage() {
+  const theme = useUiStore((s) => s.theme)
+  const [pollutant, setPollutant] = useState<Pollutant>('PM25')
+  const [date, setDate] = useState(todayUtcDate())
+  const [method, setMethod] = useState<InterpolationMethod>('IDW')
+  const [resolution, setResolution] = useState(50)
+  const [threshold, setThreshold] = useState(150)
+  const [showStations, setShowStations] = useState(true)
+  const [showHeatmap, setShowHeatmap] = useState(true)
+  const [panelOpen, setPanelOpen] = useState(true)
+  const [downloading, setDownloading] = useState(false)
+
+  const params = useMemo(() => ({ pollutant, date, method, resolution }), [pollutant, date, method, resolution])
+  const { data, isLoading, isError, refetch, isFetching } = useHeatmap(params)
+  const { data: critical } = useCriticalZones({ pollutant, date, threshold })
+
+  const [viewState, setViewState] = useState(DEFAULT_CENTER)
+
+  useEffect(() => {
+    if (!data?.bounds) return
+    const { min_lat, max_lat, min_lon, max_lon } = data.bounds
+    if ([min_lat, max_lat, min_lon, max_lon].some((v) => typeof v !== 'number')) return
+    setViewState((v) => ({
+      ...v,
+      latitude: (min_lat + max_lat) / 2,
+      longitude: (min_lon + max_lon) / 2,
+      zoom: 11,
+    }))
+  }, [data?.bounds?.min_lat, data?.bounds?.max_lat, data?.bounds?.min_lon, data?.bounds?.max_lon])
+
+  const heatPoints = useMemo(() => {
+    if (!data) return []
+    return buildHeatPoints(data.grid as unknown as number[][], data.bounds)
+  }, [data])
+
+  const stationPoints = data?.stations ?? []
+  const criticalPoints = critical?.zones ?? []
+
+  const layers = useMemo(() => {
+    const list: any[] = []
+    if (showHeatmap && heatPoints.length > 0) {
+      list.push(
+        new HeatmapLayer<HeatPoint>({
+          id: 'heatmap',
+          data: heatPoints,
+          getPosition: (d) => d.position,
+          getWeight: (d) => d.weight,
+          radiusPixels: Math.max(20, Math.min(60, resolution * 0.8)),
+          intensity: 1,
+          threshold: 0.03,
+          aggregation: 'SUM',
+          colorRange: [
+            [34, 211, 238, 40],
+            [52, 211, 153, 120],
+            [250, 204, 21, 160],
+            [251, 146, 60, 190],
+            [248, 113, 113, 220],
+            [239, 68, 68, 245],
+          ],
+        }),
+      )
+    }
+
+    if (showStations && stationPoints.length > 0) {
+      list.push(
+        new ScatterplotLayer({
+          id: 'stations',
+          data: stationPoints,
+          getPosition: (d: any) => [d.lon, d.lat],
+          getRadius: 140,
+          radiusUnits: 'meters',
+          getFillColor: [34, 211, 238, 230],
+          getLineColor: [255, 255, 255, 220],
+          lineWidthMinPixels: 2,
+          stroked: true,
+          pickable: true,
+        }),
+      )
+      list.push(
+        new TextLayer({
+          id: 'station-labels',
+          data: stationPoints,
+          getPosition: (d: any) => [d.lon, d.lat],
+          getText: (d: any) => `${d.name}`,
+          getSize: 12,
+          getColor: theme === 'dark' ? [230, 237, 247, 230] : [15, 23, 42, 230],
+          getTextAnchor: 'start',
+          getAlignmentBaseline: 'bottom',
+          getPixelOffset: [10, -8],
+          background: false,
+          fontFamily: 'Inter, sans-serif',
+        }),
+      )
+    }
+
+    if (criticalPoints.length > 0) {
+      list.push(
+        new ScatterplotLayer({
+          id: 'critical-zones',
+          data: criticalPoints,
+          getPosition: (d: any) => [d.centroid_lon, d.centroid_lat],
+          getRadius: 280,
+          radiusUnits: 'meters',
+          getFillColor: [239, 68, 68, 40],
+          getLineColor: [248, 113, 113, 220],
+          lineWidthMinPixels: 2,
+          stroked: true,
+          pickable: true,
+        }),
+      )
+    }
+    return list
+  }, [heatPoints, stationPoints, criticalPoints, showHeatmap, showStations, resolution, theme])
+
+  const handleDownload = async () => {
+    try {
+      setDownloading(true)
+      const blob = await downloadHeatmapPdf(params)
+      const url = URL.createObjectURL(blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `heatmap-${pollutant}-${date}.pdf`
+      document.body.appendChild(a)
+      a.click()
+      a.remove()
+      URL.revokeObjectURL(url)
+      toast.success('Reporte PDF descargado.')
+    } catch (e) {
+      toast.error(getApiErrorMessage(e))
+    } finally {
+      setDownloading(false)
+    }
+  }
+
+  const mapStyle = theme === 'dark'
+    ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+    : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
+
   return (
-    <ComingSoonPage
-      icon={Map}
-      title="Mapa de calidad del aire"
-      description="Aquí se mostrará el mapa interactivo a pantalla completa con capas de calor, estaciones y un panel flotante de filtros."
-    />
+    <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden rounded-none lg:rounded-none">
+      <div className="absolute inset-0">
+        <DeckGL
+          viewState={viewState}
+          onViewStateChange={(e: any) => setViewState(e.viewState)}
+          controller
+          layers={layers}
+          getTooltip={({ object }: any) => {
+            if (!object) return null
+            if (object.name && object.value !== undefined) {
+              return { text: `${object.name}\n${POLLUTANT_LABELS[pollutant]}: ${Number(object.value).toFixed(2)}` }
+            }
+            if (object.max_value !== undefined) {
+              return { text: `Zona crítica\nMáx: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
+            }
+            return null
+          }}
+        >
+          <Map reuseMaps mapStyle={mapStyle} attributionControl={false}>
+            <NavigationControl position="bottom-right" showCompass={false} />
+          </Map>
+        </DeckGL>
+      </div>
+
+      {/* Panel flotante */}
+      <div className={`absolute top-4 left-4 z-10 transition-all duration-300 ${panelOpen ? 'w-[340px] max-w-[calc(100vw-2rem)]' : 'w-auto'}`}>
+        <Card className="bg-surface/92 backdrop-blur-md border-border/80 shadow-[0_16px_50px_-12px_rgba(0,0,0,0.35)]">
+          <div className="p-4 border-b border-border flex items-center justify-between gap-3">
+            <div className="flex items-center gap-2 min-w-0">
+              <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary-soft text-primary shrink-0">
+                <SlidersHorizontal className="h-4 w-4" />
+              </div>
+              <div className="min-w-0">
+                <p className="text-sm font-semibold text-fg">Filtros del mapa</p>
+                <p className="text-[11px] text-fg-muted truncate">Heatmap y zonas críticas</p>
+              </div>
+            </div>
+            <Button variant="ghost" size="icon-sm" onClick={() => setPanelOpen((v) => !v)} aria-label="Mostrar/ocultar panel">
+              <Layers className="h-4 w-4" />
+            </Button>
+          </div>
+
+          {panelOpen && (
+            <div className="p-4 space-y-4">
+              <Select label="Contaminante" value={pollutant} onChange={(e) => setPollutant(e.target.value as Pollutant)} options={POLLUTANTS.map((p) => ({ value: p, label: `${POLLUTANT_LABELS[p]} (${p})` }))} />
+              <Input label="Fecha (UTC)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <Select label="Método de interpolación" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
+              <Input label="Resolución (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
+              <Input label="Umbral zona crítica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
+
+              <div className="flex items-center gap-2 pt-1">
+                <label className="flex items-center gap-2 text-sm text-fg-muted cursor-pointer">
+                  <input type="checkbox" checked={showHeatmap} onChange={(e) => setShowHeatmap(e.target.checked)} className="rounded border-border accent-cyan-500" />
+                  Heatmap
+                </label>
+                <label className="flex items-center gap-2 text-sm text-fg-muted cursor-pointer ml-3">
+                  <input type="checkbox" checked={showStations} onChange={(e) => setShowStations(e.target.checked)} className="rounded border-border accent-cyan-500" />
+                  Estaciones
+                </label>
+              </div>
+
+              <div className="flex gap-2 pt-1">
+                <Button variant="secondary" fullWidth onClick={() => refetch()} loading={isFetching} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
+                <Button variant="outline" fullWidth onClick={handleDownload} loading={downloading} leftIcon={<Download className="h-4 w-4" />}>PDF</Button>
+              </div>
+
+              <div className="text-xs text-fg-muted space-y-1 pt-1 border-t border-border">
+                <p><span className="text-fg">Estado:</span> {isLoading ? 'Cargando...' : isError ? 'Error al cargar' : data ? 'Datos cargados' : 'Sin consulta'}</p>
+                {data && <p><span className="text-fg">Puntos grid:</span> {heatPoints.length} · <span className="text-fg">Estaciones:</span> {stationPoints.length}</p>}
+                {data && <p><span className="text-fg">Interpolado:</span> {data.is_interpolated ? 'Sí' : 'No'} · <span className="text-fg">Método:</span> {data.method}</p>}
+                {critical && <p><span className="text-fg">Zonas críticas:</span> {critical.zones.length}</p>}
+              </div>
+            </div>
+          )}
+        </Card>
+      </div>
+
+      {/* Leyenda */}
+      <div className="absolute bottom-4 left-4 z-10">
+        <Card className="bg-surface/92 backdrop-blur-md border-border/80 p-4 w-[260px] max-w-[calc(100vw-2rem)]">
+          <p className="text-xs font-semibold text-fg mb-3 flex items-center gap-2"><MapPin className="h-3.5 w-3.5 text-primary" />Leyenda</p>
+          <div className="space-y-2">
+            <div>
+              <div className="h-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-emerald-300 via-yellow-300 via-orange-400 to-red-500" />
+              <div className="mt-1 flex justify-between text-[10px] text-fg-muted">
+                <span>Bajo</span><span>Alto</span>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />Estación de monitoreo</div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crítica (centroide)</div>
+          </div>
+        </Card>
+      </div>
+
+      {/* Estado / aviso */}
+      <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
+        <Badge variant="primary" className="bg-surface/90 backdrop-blur-md border-primary/20 shadow-card">
+          <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
+          {POLLUTANT_LABELS[pollutant]} · {date}
+        </Badge>
+        {isError && (
+          <div className="rounded-lg border border-danger/30 bg-danger-soft/95 backdrop-blur px-3 py-2 text-xs text-danger flex items-center gap-2 shadow-card">
+            <AlertTriangle className="h-4 w-4" />
+            No se pudo cargar el heatmap.
+          </div>
+        )}
+        {!isLoading && data && heatPoints.length === 0 && (
+          <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[260px]">
+            No hay datos de grid para mostrar en esta fecha/contaminante.
+          </div>
+        )}
+      </div>
+
+      <div className="absolute bottom-4 right-16 z-10">
+        <div className="rounded-lg bg-surface/85 backdrop-blur border border-border px-3 py-2 text-[11px] text-fg-muted shadow-card">
+          Aeris Map · {data?.is_interpolated ? 'Interpolado' : 'Datos reales'}
+        </div>
+      </div>
+    </div>
   )
 }
