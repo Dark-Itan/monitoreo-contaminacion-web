@@ -1,0 +1,37 @@
+import { createBrowserRouter, Navigate } from 'react-router-dom'
+import { ProtectedRoute } from './ProtectedRoute'
+import { AppLayout } from '@/components/layout/AppLayout'
+import { LoginPage } from '@/features/auth/pages/LoginPage'
+import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
+import { MapPage } from '@/features/maps/pages/MapPage'
+import { StationsPage } from '@/features/stations/pages/StationsPage'
+import { MeasurementsPage } from '@/features/measurements/pages/MeasurementsPage'
+import { MeteorologyPage } from '@/features/meteorology/pages/MeteorologyPage'
+import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage'
+
+export const router = createBrowserRouter([
+  {
+    path: '/login',
+    element: <LoginPage />,
+  },
+  {
+    element: <ProtectedRoute />,
+    children: [
+      {
+        element: <AppLayout />,
+        children: [
+          { path: '/', element: <DashboardPage /> },
+          { path: '/mapa', element: <MapPage /> },
+          { path: '/estaciones', element: <StationsPage /> },
+          { path: '/mediciones', element: <MeasurementsPage /> },
+          { path: '/meteorologia', element: <MeteorologyPage /> },
+          { path: '/analitica', element: <AnalyticsPage /> },
+        ],
+      },
+    ],
+  },
+  {
+    path: '*',
+    element: <Navigate to="/" replace />,
+  },
+])

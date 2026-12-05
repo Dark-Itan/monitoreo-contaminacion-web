@@ -1,0 +1,143 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Aeris Light */
+    --bg: 246 248 251;
+    --surface: 255 255 255;
+    --surface-2: 241 245 249;
+    --border: 226 232 240;
+    --fg: 15 23 42;
+    --fg-muted: 100 116 139;
+    --fg-subtle: 148 163 184;
+
+    --primary: 8 145 178;
+    --primary-hover: 14 116 144;
+    --primary-soft: 236 254 255;
+    --primary-fg: 255 255 255;
+
+    --success: 16 185 129;
+    --success-soft: 236 253 245;
+    --warning: 245 158 11;
+    --warning-soft: 255 251 235;
+    --danger: 239 68 68;
+    --danger-soft: 254 242 242;
+
+    --ring: 34 211 238;
+
+    /* Sidebar (dark anchor in both modes) */
+    --sidebar: 10 22 40;
+    --sidebar-hover: 18 34 58;
+    --sidebar-active: 14 42 58;
+    --sidebar-fg: 230 237 247;
+    --sidebar-fg-muted: 139 155 178;
+    --sidebar-border: 30 48 72;
+
+    color-scheme: light;
+  }
+
+  .dark {
+    /* Aeris Dark */
+    --bg: 11 18 32;
+    --surface: 17 26 46;
+    --surface-2: 23 34 58;
+    --border: 34 50 77;
+    --fg: 230 237 247;
+    --fg-muted: 139 155 178;
+    --fg-subtle: 100 116 139;
+
+    --primary: 34 211 238;
+    --primary-hover: 6 182 212;
+    --primary-soft: 12 44 58;
+    --primary-fg: 11 18 32;
+
+    --success: 52 211 153;
+    --success-soft: 10 40 36;
+    --warning: 251 191 36;
+    --warning-soft: 45 36 12;
+    --danger: 248 113 113;
+    --danger-soft: 45 18 24;
+
+    --ring: 34 211 238;
+
+    --sidebar: 8 16 30;
+    --sidebar-hover: 16 30 52;
+    --sidebar-active: 12 40 56;
+    --sidebar-fg: 230 237 247;
+    --sidebar-fg-muted: 139 155 178;
+    --sidebar-border: 28 46 69;
+
+    color-scheme: dark;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    font-size: 14px;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    @apply bg-bg text-fg font-sans min-h-screen;
+    margin: 0;
+  }
+
+  #root {
+    @apply min-h-screen;
+  }
+
+  ::selection {
+    background: rgb(var(--primary) / 0.2);
+    color: rgb(var(--fg));
+  }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: rgb(var(--fg-muted) / 0.25);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover {
+    background: rgb(var(--fg-muted) / 0.45);
+  }
+
+  /* Focus visible */
+  :focus-visible {
+    outline: 2px solid rgb(var(--ring));
+    outline-offset: 2px;
+  }
+  :focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+@layer utilities {
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+  .text-balance {
+    text-wrap: balance;
+  }
+  .bg-grid {
+    background-image:
+      linear-gradient(rgb(var(--border) / 0.5) 1px, transparent 1px),
+      linear-gradient(90deg, rgb(var(--border) / 0.5) 1px, transparent 1px);
+    background-size: 32px 32px;
+  }
+  .bg-dot-grid {
+    background-image: radial-gradient(rgb(var(--fg-muted) / 0.18) 1px, transparent 1px);
+    background-size: 20px 20px;
+  }
+}
