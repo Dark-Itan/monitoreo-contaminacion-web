@@ -22,9 +22,12 @@ export async function getCriticalZones(params: { pollutant: Pollutant; date: str
   return data
 }
 
-export async function downloadHeatmapPdf(params: HeatmapParams): Promise<Blob> {
-  const { data } = await apiClient.get(ENDPOINTS.maps.export, {
-    params: { ...params, format: 'pdf' },
+export interface HeatmapExportPayload extends HeatmapParams {
+  image_base64: string
+}
+
+export async function downloadHeatmapPdf(payload: HeatmapExportPayload): Promise<Blob> {
+  const { data } = await apiClient.post(ENDPOINTS.maps.export, payload, {
     responseType: 'blob',
   })
   return data as Blob

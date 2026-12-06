@@ -4,6 +4,7 @@ import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import html2canvas from 'html2canvas'
 import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -239,10 +240,32 @@ export function MapPage() {
     // NO_MEASUREMENTS_FOUND: sin toast rojo, solo panel amigable.
   }, [error, applied.method, applied.date, applied.pollutant])
 
+  const mapRef = useRef<MapRef | null>(null)
+  const captureRef = useRef<HTMLDivElement | null>(null)
+
   const handleDownload = async () => {
     try {
       setDownloading(true)
-      const blob = await downloadHeatmapPdf(params)
+
+      const target = captureRef.current
+      if (!target) {
+        throw new Error('No se encontró el contenedor del mapa para exportar.')
+      }
+
+      // Captura el mapa (base + overlay Deck.gl) como imagen real.
+      const canvas = await html2canvas(target, {
+        useCORS: true,
+        allowTaint: false,
+        backgroundColor: null,
+        logging: false,
+        scale: Math.min(2, window.devicePixelRatio || 1),
+      })
+      const imageBase64 = canvas.toDataURL('image/png')
+
+      const blob = await downloadHeatmapPdf({
+        ...params,
+        image_base64: imageBase64,
+      })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
@@ -259,8 +282,6 @@ export function MapPage() {
     }
   }
 
-  const mapRef = useRef<MapRef | null>(null)
-
   const mapStyle =
     theme === 'dark'
       ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
@@ -268,7 +289,7 @@ export function MapPage() {
 
   return (
     <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden">
-      <div className="absolute inset-0">
+      <div ref={captureRef} className="absolute inset-0">
         <Map
           ref={mapRef}
           {...viewState}
@@ -277,6 +298,7 @@ export function MapPage() {
           mapStyle={mapStyle}
           attributionControl={false}
           reuseMaps
+          {...({ preserveDrawingBuffer: true } as any)}
         >
           <NavigationControl position="bottom-right" showCompass={false} />
           <DeckGLOverlay

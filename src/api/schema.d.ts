@@ -380,7 +380,8 @@ export interface paths {
         /** Exportar heatmap como PDF */
         get: operations["export_heatmap_api_v1_maps_export_get"];
         put?: never;
-        post?: never;
+        /** Exportar heatmap como PDF (con captura del mapa) */
+        post: operations["export_heatmap_with_capture_api_v1_maps_export_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -618,6 +619,27 @@ export interface components {
             min_lon: number;
             /** Max Lon */
             max_lon: number;
+        };
+        /** HeatmapExportRequest */
+        HeatmapExportRequest: {
+            /**
+             * Image Base64
+             * @description Captura del mapa en base64 (data URL PNG o base64 puro)
+             */
+            image_base64: string;
+            pollutant: components["schemas"]["Pollutant"];
+            /**
+             * Date
+             * @description Fecha YYYY-MM-DD
+             */
+            date: string;
+            /** @default IDW */
+            method: components["schemas"]["InterpolationMethod"];
+            /**
+             * Resolution
+             * @default 50
+             */
+            resolution: number;
         };
         /** HeatmapResponse */
         HeatmapResponse: {
@@ -1937,6 +1959,47 @@ export interface operations {
             cookie?: never;
         };
         requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                    "application/pdf": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description Generador PDF no disponible */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    export_heatmap_with_capture_api_v1_maps_export_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HeatmapExportRequest"];
+            };
+        };
         responses: {
             /** @description Successful Response */
             200: {
