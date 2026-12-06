@@ -1,32 +1,70 @@
-# React + TypeScript + Vite
+# Web Monitoreo de Calidad del Aire
 
-This template provides a minimal setup to get React working in Vite with HMR and some Oxlint rules.
+Frontend React + TypeScript + Vite para el sistema de monitoreo de calidad del aire. Consume la API FastAPI desplegada en Railway.
 
-Currently, two official plugins are available:
+## Produccion
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+- **URL:** <https://monitoreo-web-aeris.vercel.app>
+- **Backend:** <https://api-aeris-production.up.railway.app>
+- **Vercel:** cuenta `aerisairquality-6731` (`aeris.airquality@gmail.com`), proyecto `monitoreo-web-aeris`.
+- **Variable de build:** `VITE_API_URL=https://api-aeris-production.up.railway.app` (solo origen, sin `/api/v1` ni barra final).
+- **SPA:** rewrite `/(.*)` → `/index.html` definido en `infra/vercel.json`.
 
-## React Compiler
+## Stack
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+React 18, TypeScript, Vite 8, Tailwind CSS, React Router, TanStack Query, Axios, Zustand, React Hook Form + Zod, deck.gl/MapLibre, Recharts.
 
-## Expanding the Oxlint configuration
+## Desarrollo local
 
-If you are developing a production application, we recommend enabling type-aware lint rules by installing `tsrs` and editing `.oxlintrc.json`:
-
-```json
-{
-  "$schema": "./node_modules/oxlint/configuration_schema.json",
-  "plugins": ["react", "typescript", "oxc"],
-  "options": {
-    "typeAware": true
-  },
-  "rules": {
-    "react/rules-of-hooks": "error",
-    "react/only-export-components": ["warn", { "allowConstantExport": true }]
-  }
-}
+```powershell
+npm install
+Copy-Item .env.example .env.local
+# .env.local: VITE_API_URL=http://localhost:8000
+npm run dev
 ```
 
-See the [Oxlint rules documentation](https://oxc.rs/docs/guide/usage/linter/rules) for the full list of rules and categories.
+Vite sirve en <http://localhost:5173>. El backend local debe correr en <http://localhost:8000> y permitir ese origen en `CORS_ORIGINS`.
+
+## Build y preview
+
+```powershell
+npm run build
+npm run preview
+```
+
+La salida de produccion queda en `dist/`.
+
+## Despliegue en Vercel
+
+Verifica la cuenta antes de desplegar:
+
+```powershell
+vercel whoami
+# Debe devolver: aerisairquality-6731
+```
+
+Si la CLI esta autenticada con otra cuenta:
+
+```powershell
+vercel logout
+vercel login
+```
+
+Despliega a produccion usando el `vercel.json` del directorio `infra/`:
+
+```powershell
+vercel --prod --yes --local-config ..\infra\vercel.json
+```
+
+Notas:
+
+- Vite incrusta `VITE_API_URL` en build time. Si cambia la URL del backend, actualiza la variable en Vercel y vuelve a desplegar.
+- El proyecto se construye desde `web-monitoreo/`; `--local-config` solo aporta build, output y rewrites.
+- Si cambia el dominio de Vercel, actualiza `CORS_ORIGINS` en Railway y espera el redespliegue del backend.
+
+## Seguridad
+
+- `.env*` y `.vercel/` estan excluidos por `.gitignore`; no commitees secretos ni estado local de la CLI.
+- `VITE_*` se expone en el bundle publico: no pongas secretos en esas variables.
+
+La guia operativa completa esta en `../infra/README.md`.
