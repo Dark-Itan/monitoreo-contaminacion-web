@@ -8,18 +8,21 @@ import {
   BarChart3,
   ChevronLeft,
   ChevronRight,
+  Users,
   Wind,
   X,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
 import { useUiStore } from '@/store/ui.store'
+import { useAuthStore } from '@/store/auth.store'
 
 interface NavItem {
   to: string
   label: string
   icon: React.ComponentType<{ className?: string }>
   end?: boolean
+  adminOnly?: boolean
 }
 
 const navItems: NavItem[] = [
@@ -29,6 +32,7 @@ const navItems: NavItem[] = [
   { to: '/mediciones', label: 'Mediciones', icon: Gauge },
   { to: '/meteorologia', label: 'Meteorología', icon: CloudSun },
   { to: '/analitica', label: 'Analítica', icon: BarChart3 },
+  { to: '/usuarios', label: 'Usuarios', icon: Users, adminOnly: true },
 ]
 
 interface SidebarProps {
@@ -39,6 +43,10 @@ interface SidebarProps {
 export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
   const collapsed = useUiStore((s) => s.sidebarCollapsed)
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
+  const user = useAuthStore((s) => s.user)
+  const visibleItems = navItems.filter(
+    (item) => !item.adminOnly || user?.role === 'admin',
+  )
 
   return (
     <>
@@ -102,7 +110,7 @@ export function Sidebar({ mobileOpen, onMobileClose }: SidebarProps) {
             Plataforma
           </p>
           <ul className="space-y-1">
-            {navItems.map((item) => {
+            {visibleItems.map((item) => {
               const Icon = item.icon
               return (
                 <li key={item.to}>

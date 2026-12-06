@@ -8,6 +8,7 @@ export type LoginResponse = Schemas['LoginResponse']
 export type RegisterRequest = Schemas['RegisterRequest']
 export type RegisterResponse = Schemas['RegisterResponse']
 export type UserResponse = Schemas['UserResponse']
+export type UserUpdateRequest = Schemas['UserUpdateRequest']
 export type LogoutResponse = Schemas['LogoutResponse']
 
 // Stations

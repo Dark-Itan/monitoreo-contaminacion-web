@@ -1,5 +1,6 @@
 import { createBrowserRouter, Navigate } from 'react-router-dom'
 import { ProtectedRoute } from './ProtectedRoute'
+import { AdminRoute } from './AdminRoute'
 import { AppLayout } from '@/components/layout/AppLayout'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
@@ -8,6 +9,7 @@ import { StationsPage } from '@/features/stations/pages/StationsPage'
 import { MeasurementsPage } from '@/features/measurements/pages/MeasurementsPage'
 import { MeteorologyPage } from '@/features/meteorology/pages/MeteorologyPage'
 import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage'
+import { UsersPage } from '@/features/users/pages/UsersPage'
 
 export const router = createBrowserRouter([
   {
@@ -26,6 +28,14 @@ export const router = createBrowserRouter([
           { path: '/mediciones', element: <MeasurementsPage /> },
           { path: '/meteorologia', element: <MeteorologyPage /> },
           { path: '/analitica', element: <AnalyticsPage /> },
+          {
+            path: '/usuarios',
+            element: (
+              <AdminRoute>
+                <UsersPage />
+              </AdminRoute>
+            ),
+          },
         ],
       },
     ],

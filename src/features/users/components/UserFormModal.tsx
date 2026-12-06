@@ -1,0 +1,103 @@
+import { useEffect } from 'react'
+import { useForm, type Resolver } from 'react-hook-form'
+import { zodResolver } from '@hookform/resolvers/zod'
+import { Modal } from '@/components/ui/modal'
+import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Button } from '@/components/ui/button'
+import type { RegisterRequest } from '@/api/types'
+import { ROLES, ROLE_LABELS } from '@/lib/constants'
+import {
+  userCreateSchema,
+  type UserCreateFormValues,
+} from '../schemas/user.schema'
+import { useCreateUser } from '../hooks/useUsers'
+
+interface UserFormModalProps {
+  open: boolean
+  onClose: () => void
+}
+
+const emptyValues: UserCreateFormValues = {
+  full_name: '',
+  email: '',
+  password: '',
+  role: 'consulta',
+}
+
+export function UserFormModal({ open, onClose }: UserFormModalProps) {
+  const createMutation = useCreateUser()
+  const form = useForm<UserCreateFormValues>({
+    resolver: zodResolver(userCreateSchema) as Resolver<UserCreateFormValues>,
+    defaultValues: emptyValues,
+  })
+
+  useEffect(() => {
+    if (open) form.reset(emptyValues)
+  }, [open, form])
+
+  const onSubmit = form.handleSubmit(async (values) => {
+    const payload: RegisterRequest = {
+      email: values.email.trim().toLowerCase(),
+      password: values.password,
+      full_name: values.full_name.trim(),
+      role: values.role,
+    }
+    await createMutation.mutateAsync(payload)
+    onClose()
+  })
+
+  return (
+    <Modal
+      open={open}
+      onClose={onClose}
+      title="Nuevo usuario"
+      description="Crea una cuenta y asigna su rol de acceso."
+      size="lg"
+    >
+      <form onSubmit={onSubmit} className="space-y-4">
+        <Input
+          label="Nombre completo"
+          placeholder="María López"
+          error={form.formState.errors.full_name?.message}
+          required
+          {...form.register('full_name')}
+        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <Input
+            label="Correo electrónico"
+            type="email"
+            placeholder="usuario@aeris.com"
+            error={form.formState.errors.email?.message}
+            required
+            {...form.register('email')}
+          />
+          <Input
+            label="Contraseña"
+            type="password"
+            placeholder="Mínimo 8 caracteres"
+            hint="Se guarda con hash bcrypt; no se puede recuperar."
+            error={form.formState.errors.password?.message}
+            required
+            {...form.register('password')}
+          />
+        </div>
+        <Select
+          label="Rol"
+          required
+          options={ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] }))}
+          error={form.formState.errors.role?.message}
+          {...form.register('role')}
+        />
+        <div className="flex justify-end gap-3 pt-2">
+          <Button variant="secondary" onClick={onClose} type="button">
+            Cancelar
+          </Button>
+          <Button type="submit" loading={createMutation.isPending}>
+            Crear usuario
+          </Button>
+        </div>
+      </form>
+    </Modal>
+  )
+}

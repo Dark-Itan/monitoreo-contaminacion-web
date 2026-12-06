@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { NavigationControl, useControl } from 'react-map-gl/maplibre'
+import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
@@ -49,9 +50,31 @@ const METHOD_OPTIONS = [
 ]
 
 function DeckGLOverlay(props: { layers: any[]; getTooltip: any }) {
-  const overlay = useControl(() => new MapboxOverlay({ interleaved: true }))
+  const overlay = useControl(() => new MapboxOverlay({ interleaved: false }))
   overlay.setProps(props)
   return null
+}
+
+// @deck.gl/mapbox lee map.transform.height (API interna de MapLibre). Algunas
+// versiones no la exponen; proveemos un shim mínimo para evitar el crash.
+function ensureMapTransform(map: any) {
+  if (map.transform && typeof map.transform.height === 'number') return
+  const canvas = map.getCanvas?.()
+  const h = canvas?.height || map._container?.clientHeight || 1
+  const w = canvas?.width || map._container?.clientWidth || 1
+  map.transform = {
+    ...(map.transform || {}),
+    get height() {
+      const c = map.getCanvas?.()
+      return c?.clientHeight || c?.height || h
+    },
+    get width() {
+      const c = map.getCanvas?.()
+      return c?.clientWidth || c?.width || w
+    },
+    _nearZ: map.transform?._nearZ ?? 0.1,
+    _farZ: map.transform?._farZ ?? 1000,
+  }
 }
 
 export function MapPage() {
@@ -236,6 +259,8 @@ export function MapPage() {
     }
   }
 
+  const mapRef = useRef<MapRef | null>(null)
+
   const mapStyle =
     theme === 'dark'
       ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
@@ -245,8 +270,10 @@ export function MapPage() {
     <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden">
       <div className="absolute inset-0">
         <Map
+          ref={mapRef}
           {...viewState}
           onMove={(evt) => setViewState(evt.viewState)}
+          onLoad={(evt) => ensureMapTransform(evt.target)}
           mapStyle={mapStyle}
           attributionControl={false}
           reuseMaps

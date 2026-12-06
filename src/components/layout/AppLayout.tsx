@@ -10,6 +10,7 @@ const pageMeta: Record<string, { title: string; subtitle?: string }> = {
   '/mediciones': { title: 'Mediciones', subtitle: 'Registro y consulta de mediciones' },
   '/meteorologia': { title: 'Meteorología', subtitle: 'Condiciones meteorológicas por estación' },
   '/analitica': { title: 'Analítica', subtitle: 'Series, comparaciones y reportes' },
+  '/usuarios': { title: 'Usuarios', subtitle: 'Gestión de usuarios y roles' },
 }
 
 export function AppLayout() {
