@@ -10,6 +10,7 @@ import {
 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
+import { Map as MapGL, Marker } from 'react-map-gl/maplibre'
 import {
   LineChart,
   Line,
@@ -32,6 +33,7 @@ import {
   TableRow,
 } from '@/components/ui/table'
 import { useAuthStore } from '@/store/auth.store'
+import { useUiStore } from '@/store/ui.store'
 import { listStations } from '@/features/stations/api/stations.api'
 import { listMeasurements } from '@/features/measurements/api/measurements.api'
 import { listMeteo } from '@/features/meteorology/api/meteorology.api'
@@ -65,6 +67,7 @@ function todayYmd(): string {
 
 export function DashboardPage() {
   const user = useAuthStore((s) => s.user)
+  const theme = useUiStore((s) => s.theme)
   const firstName = user?.full_name?.split(' ').filter(Boolean)[0] ?? 'Usuario'
 
   const todayStart = useMemo(() => isoStartOfToday(), [])
@@ -138,6 +141,25 @@ export function DashboardPage() {
   }, [trendQuery.data])
 
   const recentItems = recentMeasurementsQuery.data?.items ?? []
+  const activeStations = stationsQuery.data ?? []
+
+  const miniMapStyle =
+    theme === 'dark'
+      ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
+      : 'https://basemaps.cartocdn.com/gl/positron-gl-style/style.json'
+
+  const miniView = useMemo(() => {
+    if (activeStations.length === 0) {
+      return { longitude: -93.1156, latitude: 16.7538, zoom: 11.5 }
+    }
+    const lats = activeStations.map((s) => s.lat)
+    const lons = activeStations.map((s) => s.lon)
+    return {
+      longitude: (Math.min(...lons) + Math.max(...lons)) / 2,
+      latitude: (Math.min(...lats) + Math.max(...lats)) / 2,
+      zoom: activeStations.length === 1 ? 13 : 11.2,
+    }
+  }, [activeStations])
 
   const kpis = [
     {
@@ -145,7 +167,7 @@ export function DashboardPage() {
       icon: RadioTower,
       value: stationsActive,
       loading: stationsQuery.isLoading,
-      hint: 'Estaciones en operaciÃ³n',
+      hint: 'Estaciones en operación',
       color: 'text-cyan-500',
       bg: 'bg-cyan-500/10',
     },
@@ -159,7 +181,7 @@ export function DashboardPage() {
       bg: 'bg-emerald-500/10',
     },
     {
-      label: 'Zonas crÃ­ticas',
+      label: 'Zonas críticas',
       icon: Activity,
       value: criticalZones,
       loading: criticalZonesQuery.isLoading,
@@ -168,11 +190,11 @@ export function DashboardPage() {
       bg: 'bg-amber-500/10',
     },
     {
-      label: 'CondiciÃ³n climÃ¡tica',
+      label: 'Condición climática',
       icon: CloudSun,
       value:
         latestMeteo?.temperature_c != null
-          ? `${formatNumber(Number(latestMeteo.temperature_c), 1)} Â°C`
+          ? `${formatNumber(Number(latestMeteo.temperature_c), 1)} °C`
           : undefined,
       loading: meteoQuery.isLoading,
       hint: latestMeteo
@@ -199,8 +221,8 @@ export function DashboardPage() {
             Hola, {firstName}
           </h2>
           <p className="mt-2 max-w-2xl text-sm sm:text-base text-fg-muted leading-relaxed">
-            Este es tu panel de monitoreo de calidad del aire. AquÃ­ verÃ¡s el estado de las estaciones,
-            las mediciones recientes y las zonas que requieren atenciÃ³n.
+            Este es tu panel de monitoreo de calidad del aire. Aquí verás el estado de las estaciones,
+            las mediciones recientes y las zonas que requieren atención.
           </p>
         </div>
       </div>
@@ -219,7 +241,7 @@ export function DashboardPage() {
                         <Skeleton className="h-9 w-20" />
                       ) : (
                         <span className="text-3xl font-semibold tracking-tight text-fg tabular-nums">
-                          {kpi.value ?? 'â€”'}
+                          {kpi.value ?? '—'}
                         </span>
                       )}
                     </div>
@@ -241,10 +263,10 @@ export function DashboardPage() {
             <div className="space-y-1.5">
               <CardTitle className="flex items-center gap-2">
                 <Activity className="h-5 w-5 text-primary" />
-                Tendencia de contaminaciÃ³n
+                Tendencia de contaminación
               </CardTitle>
               <CardDescription>
-                Promedio y mÃ¡ximo diario de {POLLUTANT_LABELS.PM25} en los Ãºltimos 14 dÃ­as.
+                Promedio y máximo diario de {POLLUTANT_LABELS.PM25} en los últimos 14 días.
               </CardDescription>
             </div>
             <Badge variant="outline">PM2.5</Badge>
@@ -277,7 +299,7 @@ export function DashboardPage() {
                       }}
                     />
                     <Line type="monotone" dataKey="avg" name="Promedio" stroke="#22d3ee" strokeWidth={2.5} dot={false} />
-                    <Line type="monotone" dataKey="max" name="MÃ¡ximo" stroke="#f59e0b" strokeWidth={2} dot={false} />
+                    <Line type="monotone" dataKey="max" name="Máximo" stroke="#f59e0b" strokeWidth={2} dot={false} />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
@@ -289,19 +311,37 @@ export function DashboardPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <MapIcon className="h-5 w-5 text-primary" />
-              Vista rÃ¡pida del mapa
+              Vista rápida del mapa
             </CardTitle>
-            <CardDescription>Acceso directo al mapa de calor y zonas crÃ­ticas.</CardDescription>
+            <CardDescription>Estaciones activas y acceso al mapa de calor.</CardDescription>
           </CardHeader>
           <CardContent>
             <div className="relative rounded-xl border border-border bg-surface-2 overflow-hidden h-48 mb-4">
-              <div className="absolute inset-0 bg-dot-grid opacity-60" />
-              <div className="absolute inset-0 bg-[radial-gradient(ellipse_50%_50%_at_40%_45%,rgba(6,182,212,0.20),transparent_70%),radial-gradient(ellipse_35%_35%_at_65%_60%,rgba(16,185,129,0.15),transparent_70%)]" />
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center">
-                  <MapIcon className="h-8 w-8 text-fg-subtle mx-auto mb-2" />
-                  <p className="text-xs text-fg-muted">Mapa interactivo</p>
-                </div>
+              <MapGL
+                initialViewState={miniView}
+                mapStyle={miniMapStyle}
+                interactive={false}
+                attributionControl={false}
+                reuseMaps
+                style={{ width: '100%', height: '100%' }}
+              >
+                {activeStations.map((station) => (
+                  <Marker
+                    key={station.id}
+                    longitude={station.lon}
+                    latitude={station.lat}
+                    anchor="center"
+                  >
+                    <span
+                      title={station.name}
+                      className="block h-3 w-3 rounded-full bg-cyan-400 border-2 border-white shadow-[0_0_0_3px_rgba(34,211,238,0.25)]"
+                    />
+                  </Marker>
+                ))}
+              </MapGL>
+              <div className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-black/25 to-transparent" />
+              <div className="pointer-events-none absolute left-2 bottom-2 rounded-md bg-surface/85 backdrop-blur px-2 py-1 text-[10px] text-fg-muted border border-border">
+                {activeStations.length} estación{activeStations.length === 1 ? '' : 'es'} activa{activeStations.length === 1 ? '' : 's'}
               </div>
             </div>
             <Link
@@ -319,7 +359,7 @@ export function DashboardPage() {
         <CardHeader className="flex-row items-start justify-between space-y-0 gap-4">
           <div className="space-y-1.5">
             <CardTitle>Actividad reciente</CardTitle>
-            <CardDescription>Ãšltimas mediciones registradas en el sistema.</CardDescription>
+            <CardDescription>Últimas mediciones registradas en el sistema.</CardDescription>
           </div>
           <Badge variant="outline">{recentItems.length} registros</Badge>
         </CardHeader>
@@ -333,8 +373,8 @@ export function DashboardPage() {
           ) : recentItems.length === 0 ? (
             <EmptyState
               icon={Gauge}
-              title="AÃºn no hay mediciones"
-              description="Cuando se registren mediciones, verÃ¡s aquÃ­ un resumen de la actividad mÃ¡s reciente."
+              title="Aún no hay mediciones"
+              description="Cuando se registren mediciones, verás aquí un resumen de la actividad más reciente."
               className="py-10"
             />
           ) : (
@@ -342,7 +382,7 @@ export function DashboardPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Fecha</TableHead>
-                  <TableHead>EstaciÃ³n</TableHead>
+                  <TableHead>Estación</TableHead>
                   <TableHead>Contaminante</TableHead>
                   <TableHead className="text-right">Valor</TableHead>
                 </TableRow>
@@ -354,7 +394,7 @@ export function DashboardPage() {
                       {formatDateTime(m.measured_at)}
                     </TableCell>
                     <TableCell className="font-medium">
-                      {stationNameById.get(m.station_id) ?? `${m.station_id.slice(0, 8)}â€¦`}
+                      {stationNameById.get(m.station_id) ?? `${m.station_id.slice(0, 8)}…`}
                     </TableCell>
                     <TableCell>
                       <Badge variant="outline">{m.pollutant}</Badge>
@@ -373,4 +413,3 @@ export function DashboardPage() {
     </div>
   )
 }
-
