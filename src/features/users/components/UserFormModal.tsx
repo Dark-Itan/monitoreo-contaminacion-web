@@ -29,6 +29,8 @@ const emptyValues: UserCreateFormValues = {
 export function UserFormModal({ open, onClose }: UserFormModalProps) {
   const createMutation = useCreateUser()
   const [showPassword, setShowPassword] = useState(false)
+  const [emailReadOnly, setEmailReadOnly] = useState(true)
+  const [passReadOnly, setPassReadOnly] = useState(true)
   const form = useForm<UserCreateFormValues>({
     resolver: zodResolver(userCreateSchema) as Resolver<UserCreateFormValues>,
     defaultValues: emptyValues,
@@ -36,10 +38,15 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
 
   useEffect(() => {
     if (open) {
-      form.reset({ ...emptyValues })
+      form.reset(emptyValues)
       setShowPassword(false)
+      setEmailReadOnly(true)
+      setPassReadOnly(true)
     } else {
-      form.reset({ ...emptyValues })
+      form.reset(emptyValues)
+      setShowPassword(false)
+      setEmailReadOnly(true)
+      setPassReadOnly(true)
     }
   }, [open, form])
 
@@ -62,7 +69,7 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
       description="Crea una cuenta y asigna su rol de acceso."
       size="lg"
     >
-      <form onSubmit={onSubmit} className="space-y-4" autoComplete="off">
+      <form key={open ? 'open' : 'closed'} onSubmit={onSubmit} className="space-y-4" autoComplete="off">
         <Input
           label="Nombre completo"
           placeholder="María López"
@@ -76,6 +83,8 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
             type="email"
             placeholder="usuario@aeris.com"
             autoComplete="off"
+            readOnly={emailReadOnly}
+            onFocus={() => setEmailReadOnly(false)}
             error={form.formState.errors.email?.message}
             required
             {...form.register('email')}
@@ -85,6 +94,9 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
               label="Contraseña"
               type={showPassword ? 'text' : 'password'}
               placeholder="Mínimo 8 caracteres"
+              autoComplete="new-password"
+              readOnly={passReadOnly}
+              onFocus={() => setPassReadOnly(false)}
               error={form.formState.errors.password?.message}
               required
               className="pr-10"

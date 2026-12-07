@@ -64,7 +64,7 @@ export function AnalyticsPage() {
     { name: 'Máximo',   fecha1: comparison.date1.max ?? 0, fecha2: comparison.date2.max ?? 0 },
   ] : []
 
-  // Correlación meteorológica (RF-05.7): temperatura vs PM2.5
+  // Correlación meteorológica: temperatura vs PM2.5
   const corrQuery = useQuery({
     queryKey: ['analytics', 'correlation', from, to, stationId],
     queryFn: async () => {
@@ -243,7 +243,7 @@ export function AnalyticsPage() {
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2"><ThermometerSun className="h-5 w-5 text-amber-400" />Correlación meteorológica (RF-05.7)</CardTitle>
+            <CardTitle className="flex items-center gap-2"><ThermometerSun className="h-5 w-5 text-amber-400" />Correlación meteorológica</CardTitle>
             <CardDescription>Temperatura (°C) vs PM2.5 (µg/m³) por día. Usa los filtros de estación/rango de la serie temporal.</CardDescription>
           </div>
           <Button variant="ghost" onClick={() => corrQuery.refetch()} leftIcon={<RefreshCw className={`h-4 w-4 ${corrQuery.isFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
