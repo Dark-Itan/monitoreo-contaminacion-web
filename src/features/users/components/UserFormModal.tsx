@@ -1,6 +1,7 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm, type Resolver } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Eye, EyeOff } from 'lucide-react'
 import { Modal } from '@/components/ui/modal'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -27,13 +28,17 @@ const emptyValues: UserCreateFormValues = {
 
 export function UserFormModal({ open, onClose }: UserFormModalProps) {
   const createMutation = useCreateUser()
+  const [showPassword, setShowPassword] = useState(false)
   const form = useForm<UserCreateFormValues>({
     resolver: zodResolver(userCreateSchema) as Resolver<UserCreateFormValues>,
     defaultValues: emptyValues,
   })
 
   useEffect(() => {
-    if (open) form.reset(emptyValues)
+    if (open) {
+      form.reset(emptyValues)
+      setShowPassword(false)
+    }
   }, [open, form])
 
   const onSubmit = form.handleSubmit(async (values) => {
@@ -72,15 +77,26 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
             required
             {...form.register('email')}
           />
-          <Input
-            label="Contraseña"
-            type="password"
-            placeholder="Mínimo 8 caracteres"
-            hint="Se guarda con hash bcrypt; no se puede recuperar."
-            error={form.formState.errors.password?.message}
-            required
-            {...form.register('password')}
-          />
+          <div className="relative">
+            <Input
+              label="Contraseña"
+              type={showPassword ? 'text' : 'password'}
+              placeholder="Mínimo 8 caracteres"
+              error={form.formState.errors.password?.message}
+              required
+              className="pr-10"
+              {...form.register('password')}
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((v) => !v)}
+              className="absolute right-3 top-[34px] text-fg-muted hover:text-fg transition-colors"
+              aria-label={showPassword ? 'Ocultar contraseña' : 'Mostrar contraseña'}
+              tabIndex={-1}
+            >
+              {showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+            </button>
+          </div>
         </div>
         <Select
           label="Rol"

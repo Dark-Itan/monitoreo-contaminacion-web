@@ -15,6 +15,7 @@ import { useUiStore } from '@/store/ui.store'
 import { listStations } from '@/features/stations/api/stations.api'
 import type { StationResponse } from '@/api/types'
 import { getElevation, type ElevationResponse } from '../api/geo.api'
+import { getHeatmap } from '@/features/maps/api/maps.api'
 import { formatNumber } from '@/lib/format'
 
 function ensureMapTransform(map: unknown): void {
@@ -82,13 +83,13 @@ function makeHeightmapDataUrl(grid: number[][]): string {
 }
 
 function elevationColor(t: number): [number, number, number] {
-  // t in [0,1] -> green -> brown -> light rock -> white
+  // t in [0,1] -> azul (bajo) -> verde -> amarillo -> rojo (alto) para resaltar relieve
   const stops: Array<[number, [number, number, number]]> = [
-    [0, [34, 85, 55]],
-    [0.25, [74, 140, 76]],
-    [0.5, [166, 150, 96]],
-    [0.75, [145, 120, 96]],
-    [1, [235, 235, 230]],
+    [0, [37, 99, 235]],
+    [0.25, [34, 197, 94]],
+    [0.5, [250, 204, 21]],
+    [0.75, [249, 115, 22]],
+    [1, [220, 38, 38]],
   ]
   for (let i = 0; i < stops.length - 1; i++) {
     const [p0, c0] = stops[i]
@@ -158,6 +159,7 @@ export function TerrainPage() {
   const theme = useUiStore((s) => s.theme)
   const [elevation, setElevation] = useState<ElevationResponse | null>(null)
   const [stations, setStations] = useState<StationResponse[]>([])
+  const [heatPoints, setHeatPoints] = useState<Array<{position:[number,number,number]; color:[number,number,number,number]}>>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [viewState, setViewState] = useState(DEFAULT_VIEW)
@@ -186,9 +188,41 @@ export function TerrainPage() {
           getElevation({ min_lat: 16.70, max_lat: 16.82, min_lon: -93.18, max_lon: -93.05, resolution: 20 }),
           listStations({ is_active: true }),
         ])
+        let heat: Array<{position:[number,number,number]; color:[number,number,number,number]}> = []
+        try {
+          const hm = await getHeatmap({ pollutant: 'PM25', date: '2020-12-04', method: 'IDW', resolution: 35 })
+          const rows = hm.grid.length
+          const cols = hm.grid[0]?.length ?? 0
+          const lats: number[] = []
+          const lons: number[] = []
+          for (let i=0;i<rows;i++) lats.push(hm.bounds.min_lat + (i/(Math.max(rows-1,1))) * (hm.bounds.max_lat - hm.bounds.min_lat))
+          for (let j=0;j<cols;j++) lons.push(hm.bounds.min_lon + (j/(Math.max(cols-1,1))) * (hm.bounds.max_lon - hm.bounds.min_lon))
+          const flat = hm.grid.flat().filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+          const minV = Math.min(...flat)
+          const maxV = Math.max(...flat)
+          const rng = maxV - minV || 1
+          const colorFor = (t:number): [number,number,number,number] => {
+            const stops: Array<[number,[number,number,number]]> = [[0,[37,99,235]],[0.25,[34,197,94]],[0.5,[250,204,21]],[0.75,[249,115,22]],[1,[239,68,68]]]
+            for (let k=0;k<stops.length-1;k++){ const [p0,c0]=stops[k]; const [p1,c1]=stops[k+1]; if(t>=p0 && t<=p1){ const f=(t-p0)/(p1-p0||1); return [Math.round(c0[0]+(c1[0]-c0[0])*f),Math.round(c0[1]+(c1[1]-c0[1])*f),Math.round(c0[2]+(c1[2]-c0[2])*f),170] } }
+            return [239,68,68,170]
+          }
+          for (let i=0;i<rows;i++){
+            for (let j=0;j<cols;j++){
+              const v = hm.grid[i]?.[j]
+              if (typeof v !== 'number' || !Number.isFinite(v)) continue
+              const lat = lats[i]
+              const lon = lons[j]
+              const z = sampleElevation(elev.grid, elev.bounds, lat, lon)
+              heat.push({ position: [lon, lat, z + 30], color: colorFor((v-minV)/rng) })
+            }
+          }
+        } catch {
+          // heatmap opcional
+        }
         if (!mounted) return
         setElevation(elev)
         setStations(sts)
+        setHeatPoints(heat)
       } catch (e) {
         if (!mounted) return
         setError(e instanceof Error ? e.message : 'No se pudo cargar el terreno 3D.')
@@ -277,9 +311,24 @@ export function TerrainPage() {
     })
   }, [stationPoints])
 
+  const heatLayer = useMemo(() => {
+    if (!heatPoints.length) return null
+    return new ScatterplotLayer({
+      id: 'heat-3d-overlay',
+      data: heatPoints,
+      pickable: false,
+      opacity: 0.85,
+      radiusUnits: 'meters',
+      getPosition: (d: any) => d.position,
+      getRadius: 220,
+      getFillColor: (d: any) => d.color,
+      stroked: false,
+    })
+  }, [heatPoints])
+
   const layers = useMemo(
-    () => [terrainLayer, stationColumnLayer, stationTopLayer, stationLabelLayer].filter(Boolean),
-    [terrainLayer, stationColumnLayer, stationTopLayer, stationLabelLayer],
+    () => [terrainLayer, heatLayer, stationColumnLayer, stationTopLayer, stationLabelLayer].filter(Boolean),
+    [terrainLayer, heatLayer, stationColumnLayer, stationTopLayer, stationLabelLayer],
   )
 
   const mapStyle =

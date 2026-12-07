@@ -11,6 +11,7 @@ import {
   Users,
   Wind,
   X,
+  Globe,
 } from 'lucide-react'
 import { cn } from '@/lib/cn'
 import { Button } from '@/components/ui/button'
@@ -27,6 +28,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+  { to: '/geografia', label: 'Geograf?a', icon: Globe, adminOnly: true },
   { to: '/mapa', label: 'Mapa', icon: Map },
   { to: '/estaciones', label: 'Estaciones', icon: RadioTower },
   { to: '/mediciones', label: 'Mediciones', icon: Gauge },

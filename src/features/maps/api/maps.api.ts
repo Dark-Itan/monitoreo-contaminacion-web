@@ -10,6 +10,7 @@ export interface HeatmapParams {
   date: string // YYYY-MM-DD
   method?: InterpolationMethod
   resolution?: number
+  hour?: number
 }
 
 export async function getHeatmap(params: HeatmapParams): Promise<HeatmapResponse> {

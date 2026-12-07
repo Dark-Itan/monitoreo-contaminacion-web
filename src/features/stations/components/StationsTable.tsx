@@ -1,4 +1,4 @@
-import { Pencil, Power, Trash2, MapPin, RadioTower } from 'lucide-react'
+import { Pencil, Power, Trash2, MapPin, RadioTower, History, FileDown } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
@@ -20,6 +20,8 @@ interface StationsTableProps {
   onEdit: (station: StationResponse) => void
   onToggle: (station: StationResponse) => void
   onDelete: (station: StationResponse) => void
+  onHistory?: (station: StationResponse) => void
+  onReport?: (station: StationResponse) => void
   togglingId?: string | null
 }
 
@@ -29,6 +31,8 @@ export function StationsTable({
   onEdit,
   onToggle,
   onDelete,
+  onHistory,
+  onReport,
   togglingId,
 }: StationsTableProps) {
   if (isLoading) {
@@ -115,6 +119,12 @@ export function StationsTable({
               </TableCell>
               <TableCell>
                 <div className="flex items-center justify-end gap-1">
+                  <Button variant="ghost" size="icon-sm" onClick={() => onHistory?.(station)} aria-label="Ver historial" title="Ver historial" className="text-fg-muted hover:text-primary">
+                    <History className="h-4 w-4" />
+                  </Button>
+                  <Button variant="ghost" size="icon-sm" onClick={() => onReport?.(station)} aria-label="Descargar reporte" title="Descargar reporte" className="text-fg-muted hover:text-primary">
+                    <FileDown className="h-4 w-4" />
+                  </Button>
                   <Button
                     variant="ghost"
                     size="icon-sm"

@@ -4,7 +4,6 @@ import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
-import html2canvas from 'html2canvas'
 import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle, Mountain } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -18,6 +17,7 @@ import { useHeatmap, useCriticalZones } from '../hooks/useMaps'
 import { downloadHeatmapPdf, type InterpolationMethod } from '../api/maps.api'
 import { toast } from 'sonner'
 import { getApiErrorCode, getApiErrorMessage } from '@/api/client'
+import { formatNumber } from '@/lib/format'
 
 type HeatPoint = { position: [number, number]; weight: number }
 
@@ -86,6 +86,7 @@ export function MapPage() {
   const [method, setMethod] = useState<InterpolationMethod>('IDW')
   const [resolution, setResolution] = useState(50)
   const [threshold, setThreshold] = useState(150)
+  const [hour, setHour] = useState('')
   const [showStations, setShowStations] = useState(true)
   const [showHeatmap, setShowHeatmap] = useState(true)
   const [panelOpen, setPanelOpen] = useState(true)
@@ -98,11 +99,18 @@ export function MapPage() {
     method: 'IDW' as InterpolationMethod,
     resolution: 50,
     threshold: 150,
+    hour: '' as string,
   })
 
   const params = useMemo(
-    () => ({ pollutant: applied.pollutant, date: applied.date, method: applied.method, resolution: applied.resolution }),
-    [applied.pollutant, applied.date, applied.method, applied.resolution],
+    () => ({
+      pollutant: applied.pollutant,
+      date: applied.date,
+      method: applied.method,
+      resolution: applied.resolution,
+      ...(applied.hour !== '' ? { hour: Number(applied.hour) } : {}),
+    }),
+    [applied.pollutant, applied.date, applied.method, applied.resolution, applied.hour],
   )
   const { data, isLoading, isError, error, refetch, isFetching } = useHeatmap(params)
   const { data: critical } = useCriticalZones({ pollutant: applied.pollutant, date: applied.date, threshold: applied.threshold })
@@ -130,6 +138,14 @@ export function MapPage() {
   const stationPoints = !noMeasurements ? (data?.stations ?? []) : []
   const criticalPoints = !noMeasurements ? (critical?.zones ?? []) : []
 
+
+  const gridStats = useMemo(() => {
+    if (!data?.grid?.length) return null
+    const vals = data.grid.flat().filter((v): v is number => typeof v === 'number' && Number.isFinite(v))
+    if (!vals.length) return null
+    const sum = vals.reduce((a, b) => a + b, 0)
+    return { min: Math.min(...vals), max: Math.max(...vals), avg: sum / vals.length }
+  }, [data])
   const layers = useMemo(() => {
     const list: any[] = []
     if (showHeatmap && heatPoints.length > 0) {
@@ -208,7 +224,7 @@ export function MapPage() {
   const lastToastErrorRef = useRef<string | null>(null)
 
   const handleRefresh = async () => {
-    const next = { pollutant, date, method, resolution, threshold }
+    const next = { pollutant, date, method, resolution, threshold, hour }
     const changed = JSON.stringify(next) !== JSON.stringify(applied)
     if (changed) {
       setApplied(next)
@@ -258,20 +274,63 @@ export function MapPage() {
     try {
       setDownloading(true)
 
-      const target = captureRef.current
-      if (!target) {
-        throw new Error('No se encontrÃ³ el contenedor del mapa para exportar.')
+      const map = mapRef.current?.getMap() as unknown as {
+        getCanvas: () => HTMLCanvasElement
+        once: (ev: string, cb: () => void) => void
+        isMoving: () => boolean
+        isZooming: () => boolean
+        areTilesLoaded: () => boolean
+      } | undefined
+      if (!map) {
+        throw new Error('No se encontr? el mapa para exportar.')
       }
 
-      // Captura el mapa (base + overlay Deck.gl) como imagen real.
-      const canvas = await html2canvas(target, {
-        useCORS: true,
-        allowTaint: false,
-        backgroundColor: null,
-        logging: false,
-        scale: Math.min(2, window.devicePixelRatio || 1),
+      // Esperar render completo (tiles + idle) para que la captura incluya el mapa base.
+      await new Promise<void>((resolve) => {
+        const done = () => resolve()
+        const ready = () => {
+          try {
+            if (map.isMoving?.() || map.isZooming?.() || !map.areTilesLoaded?.()) {
+              map.once('idle', done)
+            } else {
+              // frame extra para asegurar overlay deck.gl dibujado
+              requestAnimationFrame(() => requestAnimationFrame(done))
+            }
+          } catch {
+            done()
+          }
+        }
+        ready()
+        // fallback por si 'idle' no dispara
+        setTimeout(done, 1500)
       })
-      const imageBase64 = canvas.toDataURL('image/png')
+
+      const baseCanvas = map.getCanvas()
+      const container = captureRef.current
+      // Componer: canvas base MapLibre + canvas(es) overlay Deck.gl
+      const canvases = Array.from(container?.querySelectorAll('canvas') ?? []) as HTMLCanvasElement[]
+      const out = document.createElement('canvas')
+      out.width = baseCanvas.width
+      out.height = baseCanvas.height
+      const ctx = out.getContext('2d')
+      if (!ctx) throw new Error('No se pudo crear el contexto de captura.')
+      ctx.fillStyle = '#0b1220'
+      ctx.fillRect(0, 0, out.width, out.height)
+      // dibujar base primero, luego overlays (deck.gl) encima
+      const ordered = [baseCanvas, ...canvases.filter((c) => c !== baseCanvas)]
+      const seen = new Set<HTMLCanvasElement>()
+      for (const c of ordered) {
+        if (seen.has(c)) continue
+        seen.add(c)
+        if (c.width === 0 || c.height === 0) continue
+        try {
+          ctx.drawImage(c, 0, 0, out.width, out.height)
+        } catch {
+          // ignore tainted canvas
+        }
+      }
+
+      const imageBase64 = out.toDataURL('image/png')
 
       const blob = await downloadHeatmapPdf({
         ...params,
@@ -350,7 +409,10 @@ export function MapPage() {
           {panelOpen && (
             <div className="p-4 space-y-4">
               <Select label="Contaminante" value={pollutant} onChange={(e) => setPollutant(e.target.value as Pollutant)} options={POLLUTANTS.map((p) => ({ value: p, label: `${POLLUTANT_LABELS[p]} (${p})` }))} />
-              <Input label="Fecha (UTC)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+              <div className="grid grid-cols-2 gap-2">
+                <Input label="Fecha (UTC)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+                <Input label="Hora (UTC)" type="number" min={0} max={23} placeholder="Todas" value={hour} onChange={(e) => setHour(e.target.value)} />
+              </div>
               <Select label="MÃ©todo de interpolaciÃ³n" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
               <Input label="ResoluciÃ³n (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
               <Input label="Umbral zona crÃ­tica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
@@ -403,6 +465,9 @@ export function MapPage() {
                   <>
                     <p><span className="text-fg">Puntos grid:</span> {heatPoints.length} · <span className="text-fg">Estaciones:</span> {stationPoints.length}</p>
                     <p><span className="text-fg">Interpolado:</span> {data.is_interpolated ? 'Sí' : 'No'} · <span className="text-fg">Método:</span> {data.method}</p>
+                    {gridStats && (
+                      <p><span className="text-fg">Min/Prom/Max:</span> {formatNumber(gridStats.min, 1)} / {formatNumber(gridStats.avg, 1)} / {formatNumber(gridStats.max, 1)}</p>
+                    )}
                   </>
                 )}
               </div>

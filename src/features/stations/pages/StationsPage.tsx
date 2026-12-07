@@ -3,6 +3,11 @@ import { Plus, RadioTower, RefreshCw } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
+import { listMeasurements } from '@/features/measurements/api/measurements.api'
+import { apiClient } from '@/api/client'
+import { formatDateTime, formatNumber } from '@/lib/format'
+import { toast } from 'sonner'
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { EmptyState } from '@/components/shared/EmptyState'
 import type { StationResponse } from '@/api/types'
 import { StationFilters, type StationFilterValues } from '../components/StationFilters'
@@ -17,6 +22,9 @@ export function StationsPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editingStation, setEditingStation] = useState<StationResponse | null>(null)
   const [stationToDelete, setStationToDelete] = useState<StationResponse | null>(null)
+  const [historyStation, setHistoryStation] = useState<StationResponse | null>(null)
+  const [historyItems, setHistoryItems] = useState<any[]>([])
+  const [historyLoading, setHistoryLoading] = useState(false)
 
   const apiParams = useMemo(
     () => ({
@@ -62,6 +70,34 @@ export function StationsPage() {
   }
 
   const activeCount = stations.filter((s) => s.is_active).length
+
+  const handleHistory = async (station: StationResponse) => {
+    setHistoryStation(station)
+    setHistoryLoading(true)
+    try {
+      const res = await listMeasurements({ station_id: station.id, page: 1, size: 20 })
+      setHistoryItems(res.items ?? [])
+    } catch {
+      setHistoryItems([])
+      toast.error('No se pudo cargar el historial.')
+    } finally {
+      setHistoryLoading(false)
+    }
+  }
+
+  const handleReport = async (station: StationResponse) => {
+    try {
+      const { data } = await apiClient.get(`/api/v1/stations/${station.id}/report`, { params: { format: 'pdf' }, responseType: 'blob' })
+      const url = URL.createObjectURL(data as Blob)
+      const a = document.createElement('a')
+      a.href = url
+      a.download = `reporte-${station.code}.pdf`
+      document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url)
+      toast.success('Reporte descargado.')
+    } catch {
+      toast.error('No se pudo generar el reporte.')
+    }
+  }
 
   return (
     <div className="space-y-6">
@@ -146,6 +182,8 @@ export function StationsPage() {
               onEdit={openEdit}
               onToggle={handleToggle}
               onDelete={setStationToDelete}
+              onHistory={handleHistory}
+              onReport={handleReport}
               togglingId={toggleMutation.isPending ? (toggleMutation.variables as string) : null}
             />
           )}
@@ -182,6 +220,23 @@ export function StationsPage() {
             </Button>
           </div>
         </div>
+      </Modal>
+
+      <Modal open={Boolean(historyStation)} onClose={() => setHistoryStation(null)} title={historyStation ? `Historial - ${historyStation.name}` : 'Historial'} description="?ltimas 20 mediciones de la estaci?n." size="lg">
+        {historyLoading ? <p className="text-sm text-fg-muted">Cargando...</p> : historyItems.length === 0 ? <p className="text-sm text-fg-muted">Sin mediciones para esta estaci?n.</p> : (
+          <Table>
+            <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Contaminante</TableHead><TableHead className="text-right">Valor</TableHead></TableRow></TableHeader>
+            <TableBody>
+              {historyItems.map((m:any) => (
+                <TableRow key={m.id}>
+                  <TableCell className="text-fg-muted">{formatDateTime(m.measured_at)}</TableCell>
+                  <TableCell>{m.pollutant}</TableCell>
+                  <TableCell className="text-right tabular-nums">{formatNumber(Number(m.value),2)} <span className="text-xs text-fg-muted">{m.unit}</span></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
       </Modal>
     </div>
   )

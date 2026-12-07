@@ -11,6 +11,7 @@ import { MeasurementsPage } from '@/features/measurements/pages/MeasurementsPage
 import { MeteorologyPage } from '@/features/meteorology/pages/MeteorologyPage'
 import { AnalyticsPage } from '@/features/analytics/pages/AnalyticsPage'
 import { UsersPage } from '@/features/users/pages/UsersPage'
+import { GeographyPage } from '@/features/geography/pages/GeographyPage'
 
 export const router = createBrowserRouter([
   {
@@ -30,6 +31,14 @@ export const router = createBrowserRouter([
           { path: '/mediciones', element: <MeasurementsPage /> },
           { path: '/meteorologia', element: <MeteorologyPage /> },
           { path: '/analitica', element: <AnalyticsPage /> },
+          {
+            path: '/geografia',
+            element: (
+              <AdminRoute>
+                <GeographyPage />
+              </AdminRoute>
+            ),
+          },
           {
             path: '/usuarios',
             element: (

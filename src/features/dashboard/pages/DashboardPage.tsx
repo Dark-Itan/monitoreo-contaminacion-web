@@ -143,6 +143,31 @@ export function DashboardPage() {
   const recentItems = recentMeasurementsQuery.data?.items ?? []
   const activeStations = stationsQuery.data ?? []
 
+  const rankingQuery = useQuery({
+    queryKey: ['dashboard', 'ranking-pm25', trendFrom],
+    queryFn: () => listMeasurements({ pollutant: 'PM25', from: trendFrom, page: 1, size: 100 }),
+  })
+
+  const stationRanking = useMemo(() => {
+    const items = rankingQuery.data?.items ?? []
+    const byStation = new Map<string, { stationId: string; name: string; sum: number; count: number; max: number }>()
+    for (const m of items) {
+      const key = m.station_id
+      const name = stationNameById.get(m.station_id) ?? `${m.station_id.slice(0, 8)}…`
+      const cur = byStation.get(key) ?? { stationId: key, name, sum: 0, count: 0, max: -Infinity }
+      const v = Number(m.value)
+      cur.sum += v
+      cur.count += 1
+      cur.max = Math.max(cur.max, v)
+      cur.name = name
+      byStation.set(key, cur)
+    }
+    return Array.from(byStation.values())
+      .map((r) => ({ ...r, avg: r.sum / r.count }))
+      .sort((a, b) => b.avg - a.avg)
+      .slice(0, 3)
+  }, [rankingQuery.data, stationNameById])
+
   const miniMapStyle =
     theme === 'dark'
       ? 'https://basemaps.cartocdn.com/gl/dark-matter-gl-style/style.json'
@@ -355,6 +380,42 @@ export function DashboardPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Card>
+        <CardHeader className="flex-row items-start justify-between space-y-0 gap-4">
+          <div className="space-y-1.5">
+            <CardTitle className="flex items-center gap-2">
+              <Activity className="h-5 w-5 text-amber-500" />
+              Ranking de estaciones (más contaminadas)
+            </CardTitle>
+            <CardDescription>Top 3 estaciones por promedio de PM2.5 en los últimos 14 días.</CardDescription>
+          </div>
+          <Badge variant="outline">PM2.5</Badge>
+        </CardHeader>
+        <CardContent>
+          {rankingQuery.isLoading ? (
+            <div className="space-y-2">{Array.from({length:3}).map((_,i)=><Skeleton key={i} className="h-10 w-full" />)}</div>
+          ) : stationRanking.length === 0 ? (
+            <EmptyState icon={RadioTower} title="Sin datos para ranking" description="No hay mediciones recientes de PM2.5." className="py-6" />
+          ) : (
+            <div className="space-y-3">
+              {stationRanking.map((r, idx) => (
+                <div key={r.stationId} className="flex items-center gap-3 rounded-lg border border-border bg-surface-2 px-3 py-2">
+                  <div className={`flex h-8 w-8 items-center justify-center rounded-full text-xs font-bold ${idx===0?'bg-red-500/15 text-red-400':idx===1?'bg-amber-500/15 text-amber-400':'bg-cyan-500/15 text-cyan-400'}`}>#{idx+1}</div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-sm font-medium text-fg truncate">{r.name}</p>
+                    <p className="text-xs text-fg-muted">Máx: {formatNumber(r.max, 1)} µg/m³ · {r.count} mediciones</p>
+                  </div>
+                  <div className="text-right">
+                    <p className="text-sm font-semibold tabular-nums text-fg">{formatNumber(r.avg, 1)}</p>
+                    <p className="text-[11px] text-fg-muted">prom. µg/m³</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
 
       <Card>
         <CardHeader className="flex-row items-start justify-between space-y-0 gap-4">
