@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table'
 import { EmptyState } from '@/components/shared/EmptyState'
+import { Modal } from '@/components/ui/modal'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useUiStore } from '@/store/ui.store'
 import { getApiErrorMessage } from '@/api/client'
@@ -25,6 +26,7 @@ export function GeographyPage() {
   const [drawing, setDrawing] = useState(false)
   const [polyName, setPolyName] = useState('Zona de estudio')
   const [vertices, setVertices] = useState<Array<[number, number]>>([]) // [lon,lat]
+  const [polygonToDelete, setPolygonToDelete] = useState<{ id: string; name: string } | null>(null)
 
   const pointsQuery = useQuery({ queryKey: ['geo', 'points'], queryFn: listGeoPoints })
   const polysQuery = useQuery({ queryKey: ['geo', 'polygons'], queryFn: listGeoPolygons })
@@ -81,6 +83,10 @@ export function GeographyPage() {
   }
 
   const handleExportExcel = () => {
+    if (points.length === 0) {
+      toast.warning('No hay puntos para exportar')
+      return
+    }
     const pointRows = points.map((p) => ({ Nombre: p.name, Latitud: p.lat, Longitud: p.lon, Elevacion_m: p.elevation_m }))
     const polyRows = polygons.map((p) => ({ Nombre: p.name, Coordenadas: JSON.stringify(p.coordinates) }))
     const wb = XLSX.utils.book_new()
@@ -205,10 +211,12 @@ export function GeographyPage() {
               <Input label="Nombre del polígono" value={polyName} onChange={(e) => setPolyName(e.target.value)} />
               <div className="flex items-end gap-2">
                 <Button variant="secondary" onClick={savePolygon} loading={createPoly.isPending} leftIcon={<Save className="h-4 w-4" />}>Guardar</Button>
-                <Button variant="ghost" onClick={() => { setVertices([]); setPolyName('Zona de estudio'); setDrawing(false); }}>Limpiar</Button>
               </div>
             </div>
             <div className="text-xs text-fg-muted">Vértices: {vertices.length} {vertices.length >= 3 ? '(listo para guardar)' : '(mínimo 3)'}</div>
+            {(polysQuery.isFetching && !polysQuery.isLoading) ? (
+              <Skeleton className="h-[460px] w-full rounded-xl" />
+            ) : (
             <div className="h-[460px] rounded-xl overflow-hidden border border-border">
               <Map
                 initialViewState={center}
@@ -248,6 +256,7 @@ export function GeographyPage() {
                 ))}
               </Map>
             </div>
+            )}
             <div className="space-y-2">
               <div className="text-xs text-fg-muted">Polígonos guardados: {polygons.length}</div>
               {polygons.length > 0 && (
@@ -258,7 +267,7 @@ export function GeographyPage() {
                         <p className="text-sm font-medium text-fg truncate">{poly.name}</p>
                         <p className="text-xs text-fg-muted">{Math.max(0, (poly.coordinates?.length ?? 0) - 1)} vértices</p>
                       </div>
-                      <Button variant="ghost" size="icon-sm" onClick={() => deletePolyMut.mutate(poly.id)} aria-label="Eliminar polígono" title="Eliminar polígono" className="text-fg-muted hover:text-danger">
+                      <Button variant="ghost" size="icon-sm" onClick={() => setPolygonToDelete({ id: poly.id, name: poly.name })} aria-label="Eliminar polígono" title="Eliminar polígono" className="text-fg-muted hover:text-danger">
                         <Trash2 className="h-4 w-4" />
                       </Button>
                     </div>
@@ -269,6 +278,34 @@ export function GeographyPage() {
           </CardContent>
         </Card>
       </div>
+
+      <Modal
+        open={Boolean(polygonToDelete)}
+        onClose={() => setPolygonToDelete(null)}
+        title="Eliminar polígono"
+        description="Esta acción no se puede deshacer."
+        size="sm"
+      >
+        <div className="space-y-5">
+          <p className="text-sm text-fg-muted">
+            ¿Estás seguro de que deseas eliminar este polígono{polygonToDelete ? ` "${polygonToDelete.name}"` : ''}?
+          </p>
+          <div className="flex justify-end gap-3">
+            <Button variant="secondary" onClick={() => setPolygonToDelete(null)}>Cancelar</Button>
+            <Button
+              variant="danger"
+              loading={deletePolyMut.isPending}
+              onClick={async () => {
+                if (!polygonToDelete) return
+                await deletePolyMut.mutateAsync(polygonToDelete.id)
+                setPolygonToDelete(null)
+              }}
+            >
+              Eliminar
+            </Button>
+          </div>
+        </div>
+      </Modal>
     </div>
   )
 }
