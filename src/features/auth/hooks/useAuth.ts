@@ -45,6 +45,11 @@ export function useAuth() {
     mutationFn: logoutApi,
     onSettled: () => {
       clearSession()
+      try {
+        localStorage.removeItem('aeris-auth')
+      } catch {
+        // ignore
+      }
       queryClient.clear()
       navigate('/login', { replace: true })
     },

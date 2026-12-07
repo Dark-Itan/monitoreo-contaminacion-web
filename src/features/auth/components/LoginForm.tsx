@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Eye, EyeOff, Lock, Mail, ArrowRight } from 'lucide-react'
@@ -16,12 +16,18 @@ export function LoginForm() {
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' },
     mode: 'onTouched',
   })
+
+  useEffect(() => {
+    reset({ email: '', password: '' })
+    setFormError(null)
+  }, [reset])
 
   const onSubmit = async (values: LoginFormValues) => {
     setFormError(null)
