@@ -5,7 +5,8 @@ import { MapboxOverlay } from '@deck.gl/mapbox'
 import { HeatmapLayer } from '@deck.gl/aggregation-layers'
 import { ScatterplotLayer, TextLayer } from '@deck.gl/layers'
 import html2canvas from 'html2canvas'
-import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle } from 'lucide-react'
+import { MapPin, SlidersHorizontal, Layers, Download, RefreshCw, AlertTriangle, Mountain } from 'lucide-react'
+import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
@@ -358,6 +359,13 @@ export function MapPage() {
                 <Button variant="secondary" fullWidth onClick={handleRefresh} loading={isFetching} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
                 <Button variant="outline" fullWidth onClick={handleDownload} loading={downloading} leftIcon={<Download className="h-4 w-4" />}>PDF</Button>
               </div>
+              <Link
+                to="/mapa/terreno"
+                className="inline-flex w-full items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium h-10 px-4 border border-primary/30 text-primary hover:bg-primary/10 transition-all duration-200"
+              >
+                <Mountain className="h-4 w-4" />
+                Ver Terreno 3D
+              </Link>
 
               <div className="text-xs text-fg-muted space-y-1 pt-1 border-t border-border">
                 <p>

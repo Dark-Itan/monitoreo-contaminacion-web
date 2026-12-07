@@ -5,6 +5,7 @@ import { AppLayout } from '@/components/layout/AppLayout'
 import { LoginPage } from '@/features/auth/pages/LoginPage'
 import { DashboardPage } from '@/features/dashboard/pages/DashboardPage'
 import { MapPage } from '@/features/maps/pages/MapPage'
+import { TerrainPage } from '@/features/geo/pages/TerrainPage'
 import { StationsPage } from '@/features/stations/pages/StationsPage'
 import { MeasurementsPage } from '@/features/measurements/pages/MeasurementsPage'
 import { MeteorologyPage } from '@/features/meteorology/pages/MeteorologyPage'
@@ -24,6 +25,7 @@ export const router = createBrowserRouter([
         children: [
           { path: '/', element: <DashboardPage /> },
           { path: '/mapa', element: <MapPage /> },
+          { path: '/mapa/terreno', element: <TerrainPage /> },
           { path: '/estaciones', element: <StationsPage /> },
           { path: '/mediciones', element: <MeasurementsPage /> },
           { path: '/meteorologia', element: <MeteorologyPage /> },
