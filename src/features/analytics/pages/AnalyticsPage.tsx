@@ -51,7 +51,7 @@ export function AnalyticsPage() {
   }), [pollutant, stationId, from, to, granularity])
 
   const { data: series, isLoading: seriesLoading, isError: seriesError, refetch: refetchSeries, isFetching } = useSeries(seriesParams)
-  const { data: comparison, isLoading: compLoading, isError: compError, refetch: refetchComp } = useComparison({ pollutant: cPollutant, date1, date2 })
+  const { data: comparison, isLoading: compLoading, isError: compError, refetch: refetchComp, isFetching: compFetching } = useComparison({ pollutant: cPollutant, date1, date2 })
 
   const seriesData = (series?.points ?? []).map((p) => ({
     ...p,
@@ -153,7 +153,7 @@ export function AnalyticsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {seriesLoading ? (
+          {(seriesLoading || isFetching) ? (
             <Skeleton className="h-[360px] w-full" />
           ) : seriesError ? (
             <EmptyState icon={TrendingUp} title="No se pudo cargar la serie" description="Verifica la conexión o los filtros seleccionados." action={<Button variant="secondary" onClick={() => refetchSeries()}>Reintentar</Button>} />
@@ -185,7 +185,7 @@ export function AnalyticsPage() {
               <CardTitle className="flex items-center gap-2"><GitCompareArrows className="h-5 w-5 text-primary" />Comparación entre fechas</CardTitle>
               <CardDescription>Compara estadísticas de dos fechas para un contaminante.</CardDescription>
             </div>
-            <Button variant="ghost" onClick={() => refetchComp()} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
+            <Button variant="ghost" onClick={() => refetchComp()} leftIcon={<RefreshCw className={`h-4 w-4 ${compFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
           </div>
           <div className="grid gap-3 md:grid-cols-3">
             <Select label="Contaminante" value={cPollutant} onChange={(e) => setCPollutant(e.target.value as Pollutant)} options={POLLUTANTS.map((p) => ({ value: p, label: POLLUTANT_LABELS[p] }))} />
@@ -194,7 +194,7 @@ export function AnalyticsPage() {
           </div>
         </CardHeader>
         <CardContent>
-          {compLoading ? (
+          {(compLoading || compFetching) ? (
             <Skeleton className="h-[320px] w-full" />
           ) : compError ? (
             <EmptyState icon={GitCompareArrows} title="No se pudo cargar la comparación" description="Verifica las fechas seleccionadas." action={<Button variant="secondary" onClick={() => refetchComp()}>Reintentar</Button>} />
@@ -249,7 +249,7 @@ export function AnalyticsPage() {
           <Button variant="ghost" onClick={() => corrQuery.refetch()} leftIcon={<RefreshCw className={`h-4 w-4 ${corrQuery.isFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
         </CardHeader>
         <CardContent>
-          {corrQuery.isLoading ? (
+          {(corrQuery.isLoading || corrQuery.isFetching) ? (
             <Skeleton className="h-[340px] w-full" />
           ) : corrQuery.isError ? (
             <EmptyState icon={ThermometerSun} title="No se pudo cargar la correlación" description="Verifica la conexión o el rango seleccionado." action={<Button variant="secondary" onClick={() => corrQuery.refetch()}>Reintentar</Button>} />

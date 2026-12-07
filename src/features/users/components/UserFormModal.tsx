@@ -36,8 +36,10 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
 
   useEffect(() => {
     if (open) {
-      form.reset(emptyValues)
+      form.reset({ ...emptyValues })
       setShowPassword(false)
+    } else {
+      form.reset({ ...emptyValues })
     }
   }, [open, form])
 
@@ -60,7 +62,7 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
       description="Crea una cuenta y asigna su rol de acceso."
       size="lg"
     >
-      <form onSubmit={onSubmit} className="space-y-4">
+      <form onSubmit={onSubmit} className="space-y-4" autoComplete="off">
         <Input
           label="Nombre completo"
           placeholder="María López"

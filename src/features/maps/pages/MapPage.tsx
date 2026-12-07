@@ -495,7 +495,7 @@ export function MapPage() {
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         <Badge variant="primary" className="bg-surface/90 backdrop-blur-md border-primary/20 shadow-card">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          {POLLUTANT_LABELS[applied.pollutant]} Â· {applied.date}
+          {POLLUTANT_LABELS[applied.pollutant]} · {applied.date}
         </Badge>
         {noMeasurements && (
           <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[280px]">
@@ -521,7 +521,7 @@ export function MapPage() {
 
       <div className="absolute bottom-4 right-16 z-10">
         <div className="rounded-lg bg-surface/85 backdrop-blur border border-border px-3 py-2 text-[11px] text-fg-muted shadow-card">
-          Aeris Map Â· {data?.is_interpolated ? 'Interpolado' : 'Datos reales'}
+          Aeris Map · {data?.is_interpolated ? 'Interpolado' : 'Datos reales'}
         </div>
       </div>
     </div>

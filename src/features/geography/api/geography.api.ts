@@ -45,3 +45,8 @@ export async function createGeoPolygon(payload: { name: string; coordinates: num
   const { data } = await apiClient.post<GeoPolygon>(ENDPOINTS.geo.polygons, payload)
   return data
 }
+
+
+export async function deleteGeoPolygon(id: string): Promise<void> {
+  await apiClient.delete(`${ENDPOINTS.geo.polygons}/${id}`)
+}

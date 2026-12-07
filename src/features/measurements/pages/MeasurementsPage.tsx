@@ -1,17 +1,19 @@
 import { useMemo, useState } from 'react'
-import { Plus, Upload, Gauge, RefreshCw, ChevronLeft, ChevronRight } from 'lucide-react'
+import { Plus, Upload, Gauge, RefreshCw, ChevronLeft, ChevronRight, Download } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Modal } from '@/components/ui/modal'
 import { Select } from '@/components/ui/select'
 import { EmptyState } from '@/components/shared/EmptyState'
 import type { MeasurementResponse } from '@/api/types'
+import { formatDateTime } from '@/lib/format'
 import { useStations } from '@/features/stations/hooks/useStations'
 import { MeasurementFilters, type MeasurementFilterValues } from '../components/MeasurementFilters'
 import { MeasurementsTable } from '../components/MeasurementsTable'
 import { MeasurementFormModal } from '../components/MeasurementFormModal'
 import { MeasurementImportModal } from '../components/MeasurementImportModal'
 import { useDeleteMeasurement, useMeasurements } from '../hooks/useMeasurements'
+import * as XLSX from 'xlsx'
 
 const defaultFilters: MeasurementFilterValues = { station_id: '', pollutant: '', from: '', to: '' }
 
@@ -38,6 +40,22 @@ export function MeasurementsPage() {
   )
 
   const { data, isLoading, isError, refetch, isFetching } = useMeasurements(params)
+
+  const handleExportExcel = () => {
+    const stationName = (id: string) => stations.find((st) => st.id === id)?.name ?? id.slice(0, 8)
+    const rows = (data?.items ?? []).map((m) => ({
+      Fecha: formatDateTime(m.measured_at),
+      Estacion: stationName(m.station_id),
+      Contaminante: m.pollutant,
+      Valor: Number(m.value),
+      Unidad: m.unit,
+    }))
+    const ws = XLSX.utils.json_to_sheet(rows)
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, ws, 'Mediciones')
+    XLSX.writeFile(wb, `mediciones-${new Date().toISOString().slice(0,10)}.xlsx`)
+  }
+
   const deleteMutation = useDeleteMeasurement()
 
   const items = data?.items ?? []
@@ -65,6 +83,7 @@ export function MeasurementsPage() {
         </div>
         <div className="flex items-center gap-2 flex-wrap">
           <Button variant="secondary" onClick={() => refetch()} leftIcon={<RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
+          <Button variant="secondary" onClick={handleExportExcel} leftIcon={<Download className="h-4 w-4" />}>Exportar a Excel</Button>
           <Button variant="secondary" onClick={() => setImportOpen(true)} leftIcon={<Upload className="h-4 w-4" />}>Importar CSV</Button>
           <Button onClick={() => setFormOpen(true)} leftIcon={<Plus className="h-4 w-4" />}>Nueva medición</Button>
         </div>

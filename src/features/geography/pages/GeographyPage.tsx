@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import Map, { Marker, NavigationControl, Source, Layer } from 'react-map-gl/maplibre'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Globe, MapPin, Pencil, Plus, Save, Trash2, X, RefreshCw } from 'lucide-react'
+import { Globe, MapPin, Pencil, Plus, Save, Trash2, X, RefreshCw, Download } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,8 @@ import { EmptyState } from '@/components/shared/EmptyState'
 import { Skeleton } from '@/components/ui/skeleton'
 import { useUiStore } from '@/store/ui.store'
 import { getApiErrorMessage } from '@/api/client'
-import { createGeoPoint, createGeoPolygon, deleteGeoPoint, listGeoPoints, listGeoPolygons, updateGeoPoint, type GeoPoint } from '../api/geography.api'
+import { createGeoPoint, createGeoPolygon, deleteGeoPoint, deleteGeoPolygon, listGeoPoints, listGeoPolygons, updateGeoPoint, type GeoPoint } from '../api/geography.api'
+import * as XLSX from 'xlsx'
 
 type PointForm = { name: string; lat: string; lon: string; elevation_m: string }
 const emptyForm: PointForm = { name: '', lat: '', lon: '', elevation_m: '' }
@@ -49,6 +50,12 @@ export function GeographyPage() {
     onError: (e) => toast.error(getApiErrorMessage(e)),
   })
 
+  const deletePolyMut = useMutation({
+    mutationFn: deleteGeoPolygon,
+    onSuccess: () => { qc.invalidateQueries({ queryKey: ['geo', 'polygons'] }); toast.success('Polígono eliminado.') },
+    onError: (e) => toast.error(getApiErrorMessage(e)),
+  })
+
   const points = pointsQuery.data ?? []
   const polygons = polysQuery.data ?? []
 
@@ -71,6 +78,15 @@ export function GeographyPage() {
     }
     if (editingId) updatePoint.mutate({ id: editingId, payload })
     else createPoint.mutate(payload)
+  }
+
+  const handleExportExcel = () => {
+    const pointRows = points.map((p) => ({ Nombre: p.name, Latitud: p.lat, Longitud: p.lon, Elevacion_m: p.elevation_m }))
+    const polyRows = polygons.map((p) => ({ Nombre: p.name, Coordenadas: JSON.stringify(p.coordinates) }))
+    const wb = XLSX.utils.book_new()
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(pointRows), 'Puntos')
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.json_to_sheet(polyRows), 'Poligonos')
+    XLSX.writeFile(wb, `geografia-${new Date().toISOString().slice(0,10)}.xlsx`)
   }
 
   const savePolygon = () => {
@@ -140,7 +156,10 @@ export function GeographyPage() {
                 <CardTitle>Puntos</CardTitle>
                 <CardDescription>{points.length} registrados</CardDescription>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => pointsQuery.refetch()} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${pointsQuery.isFetching ? 'animate-spin' : ''}`} />Actualizar</Button>
+              <div className="flex items-center gap-1">
+                <Button variant="ghost" size="sm" onClick={handleExportExcel} className="gap-1"><Download className="h-3.5 w-3.5" />Exportar a Excel</Button>
+                <Button variant="ghost" size="sm" onClick={() => pointsQuery.refetch()} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${pointsQuery.isFetching ? 'animate-spin' : ''}`} />Actualizar</Button>
+              </div>
             </CardHeader>
             <CardContent>
               {(pointsQuery.isLoading || pointsQuery.isFetching) ? <Skeleton className="h-24 w-full" /> : points.length === 0 ? (
@@ -178,7 +197,7 @@ export function GeographyPage() {
             </div>
             <div className="flex gap-2">
               <Button variant={drawing ? 'secondary' : 'outline'} size="sm" onClick={() => setDrawing((v) => !v)}>{drawing ? 'Dibujando…' : 'Dibujar polígono'}</Button>
-              <Button variant="ghost" size="sm" onClick={() => { pointsQuery.refetch(); polysQuery.refetch(); }} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${(pointsQuery.isFetching || polysQuery.isFetching) ? 'animate-spin' : ''}`} />Actualizar</Button>
+              <Button variant="ghost" size="sm" onClick={() => polysQuery.refetch()} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${polysQuery.isFetching ? 'animate-spin' : ''}`} />Actualizar</Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -229,7 +248,24 @@ export function GeographyPage() {
                 ))}
               </Map>
             </div>
-            <div className="text-xs text-fg-muted">Polígonos guardados: {polygons.length}</div>
+            <div className="space-y-2">
+              <div className="text-xs text-fg-muted">Polígonos guardados: {polygons.length}</div>
+              {polygons.length > 0 && (
+                <div className="space-y-2">
+                  {polygons.map((poly) => (
+                    <div key={poly.id} className="flex items-center justify-between rounded-lg border border-border bg-surface-2/40 px-3 py-2">
+                      <div className="min-w-0">
+                        <p className="text-sm font-medium text-fg truncate">{poly.name}</p>
+                        <p className="text-xs text-fg-muted">{Math.max(0, (poly.coordinates?.length ?? 0) - 1)} vértices</p>
+                      </div>
+                      <Button variant="ghost" size="icon-sm" onClick={() => deletePolyMut.mutate(poly.id)} aria-label="Eliminar polígono" title="Eliminar polígono" className="text-fg-muted hover:text-danger">
+                        <Trash2 className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
           </CardContent>
         </Card>
       </div>
