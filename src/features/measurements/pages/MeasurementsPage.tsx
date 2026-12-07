@@ -96,7 +96,7 @@ export function MeasurementsPage() {
               <MeasurementsTable
                 items={items}
                 stations={stations}
-                isLoading={isLoading}
+                isLoading={isLoading || isFetching}
                 onDelete={setToDelete}
                 deletingId={deleteMutation.isPending ? (deleteMutation.variables as string) : null}
               />

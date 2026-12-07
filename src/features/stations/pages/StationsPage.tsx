@@ -178,7 +178,7 @@ export function StationsPage() {
           ) : (
             <StationsTable
               stations={filteredStations}
-              isLoading={isLoading}
+              isLoading={isLoading || isFetching}
               onEdit={openEdit}
               onToggle={handleToggle}
               onDelete={setStationToDelete}
@@ -222,8 +222,8 @@ export function StationsPage() {
         </div>
       </Modal>
 
-      <Modal open={Boolean(historyStation)} onClose={() => setHistoryStation(null)} title={historyStation ? `Historial - ${historyStation.name}` : 'Historial'} description="?ltimas 20 mediciones de la estaci?n." size="lg">
-        {historyLoading ? <p className="text-sm text-fg-muted">Cargando...</p> : historyItems.length === 0 ? <p className="text-sm text-fg-muted">Sin mediciones para esta estaci?n.</p> : (
+      <Modal open={Boolean(historyStation)} onClose={() => setHistoryStation(null)} title={historyStation ? `Historial - ${historyStation.name}` : 'Historial'} description="Últimas 20 mediciones de la estación." size="lg">
+        {historyLoading ? <p className="text-sm text-fg-muted">Cargando...</p> : historyItems.length === 0 ? <p className="text-sm text-fg-muted">Sin mediciones para esta estación.</p> : (
           <Table>
             <TableHeader><TableRow><TableHead>Fecha</TableHead><TableHead>Contaminante</TableHead><TableHead className="text-right">Valor</TableHead></TableRow></TableHeader>
             <TableBody>

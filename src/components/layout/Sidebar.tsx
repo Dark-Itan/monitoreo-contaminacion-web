@@ -28,7 +28,7 @@ interface NavItem {
 
 const navItems: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
-  { to: '/geografia', label: 'Geograf?a', icon: Globe, adminOnly: true },
+  { to: '/geografia', label: 'Geografía', icon: Globe, adminOnly: true },
   { to: '/mapa', label: 'Mapa', icon: Map },
   { to: '/estaciones', label: 'Estaciones', icon: RadioTower },
   { to: '/mediciones', label: 'Mediciones', icon: Gauge },

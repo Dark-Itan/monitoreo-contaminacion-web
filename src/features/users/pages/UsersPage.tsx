@@ -137,7 +137,7 @@ export function UsersPage() {
           ) : (
             <UsersTable
               users={filteredUsers}
-              isLoading={isLoading}
+              isLoading={isLoading || isFetching}
               currentUserId={currentUser?.id}
               onRoleChange={handleRoleChange}
               onToggle={handleToggle}

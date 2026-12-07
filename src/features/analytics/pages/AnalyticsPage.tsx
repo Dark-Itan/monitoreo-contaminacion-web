@@ -60,11 +60,11 @@ export function AnalyticsPage() {
 
   const compareData = comparison ? [
     { name: 'Promedio', fecha1: comparison.date1.avg ?? 0, fecha2: comparison.date2.avg ?? 0 },
-    { name: 'M?nimo',   fecha1: comparison.date1.min ?? 0, fecha2: comparison.date2.min ?? 0 },
-    { name: 'M?ximo',   fecha1: comparison.date1.max ?? 0, fecha2: comparison.date2.max ?? 0 },
+    { name: 'Mínimo',   fecha1: comparison.date1.min ?? 0, fecha2: comparison.date2.min ?? 0 },
+    { name: 'Máximo',   fecha1: comparison.date1.max ?? 0, fecha2: comparison.date2.max ?? 0 },
   ] : []
 
-  // Correlaci?n meteorol?gica (RF-05.7): temperatura vs PM2.5
+  // Correlación meteorológica (RF-05.7): temperatura vs PM2.5
   const corrQuery = useQuery({
     queryKey: ['analytics', 'correlation', from, to, stationId],
     queryFn: async () => {
@@ -127,7 +127,7 @@ export function AnalyticsPage() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <p className="text-sm font-medium text-primary mb-1">Inteligencia ambiental</p>
-          <h2 className="text-2xl font-semibold tracking-tight text-fg">Anal?tica</h2>
+          <h2 className="text-2xl font-semibold tracking-tight text-fg">Analítica</h2>
           <p className="mt-1 text-sm text-fg-muted">Series temporales, comparaciones y reportes por contaminante.</p>
         </div>
         <Button variant="secondary" onClick={handleDownloadReport} loading={downloading} leftIcon={<Download className="h-4 w-4" />}>
@@ -140,13 +140,13 @@ export function AnalyticsPage() {
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
               <CardTitle className="flex items-center gap-2"><TrendingUp className="h-5 w-5 text-primary" />Serie temporal</CardTitle>
-              <CardDescription>Evoluci?n agregada del contaminante seleccionado.</CardDescription>
+              <CardDescription>Evolución agregada del contaminante seleccionado.</CardDescription>
             </div>
             <Button variant="ghost" onClick={() => refetchSeries()} leftIcon={<RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
           </div>
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
             <Select label="Contaminante" value={pollutant} onChange={(e) => setPollutant(e.target.value as Pollutant)} options={POLLUTANTS.map((p) => ({ value: p, label: POLLUTANT_LABELS[p] }))} />
-            <Select label="Estaci?n" value={stationId} onChange={(e) => setStationId(e.target.value)} placeholder="Todas" options={stations.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))} />
+            <Select label="Estación" value={stationId} onChange={(e) => setStationId(e.target.value)} placeholder="Todas" options={stations.map((s) => ({ value: s.id, label: `${s.name} (${s.code})` }))} />
             <Select label="Granularidad" value={granularity} onChange={(e) => setGranularity(e.target.value as Granularity)} options={GRANULARITIES.map((g) => ({ value: g, label: GRANULARITY_LABELS[g] }))} />
             <Input label="Desde" type="datetime-local" value={from} onChange={(e) => setFrom(e.target.value)} />
             <Input label="Hasta" type="datetime-local" value={to} onChange={(e) => setTo(e.target.value)} />
@@ -156,7 +156,7 @@ export function AnalyticsPage() {
           {seriesLoading ? (
             <Skeleton className="h-[360px] w-full" />
           ) : seriesError ? (
-            <EmptyState icon={TrendingUp} title="No se pudo cargar la serie" description="Verifica la conexi?n o los filtros seleccionados." action={<Button variant="secondary" onClick={() => refetchSeries()}>Reintentar</Button>} />
+            <EmptyState icon={TrendingUp} title="No se pudo cargar la serie" description="Verifica la conexión o los filtros seleccionados." action={<Button variant="secondary" onClick={() => refetchSeries()}>Reintentar</Button>} />
           ) : seriesData.length === 0 ? (
             <EmptyState icon={TrendingUp} title="Sin datos para la serie" description="No hay mediciones para los filtros seleccionados." />
           ) : (
@@ -169,8 +169,8 @@ export function AnalyticsPage() {
                   <Tooltip />
                   <Legend />
                   <Line type="monotone" dataKey="avg" name="Promedio" stroke="#22D3EE" strokeWidth={2.5} dot={false} />
-                  <Line type="monotone" dataKey="min" name="M?nimo" stroke="#34D399" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
-                  <Line type="monotone" dataKey="max" name="M?ximo" stroke="#FBBF24" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
+                  <Line type="monotone" dataKey="min" name="Mínimo" stroke="#34D399" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
+                  <Line type="monotone" dataKey="max" name="Máximo" stroke="#FBBF24" strokeWidth={1.5} dot={false} strokeDasharray="4 4" />
                 </LineChart>
               </ResponsiveContainer>
             </div>
@@ -182,8 +182,8 @@ export function AnalyticsPage() {
         <CardHeader className="space-y-4">
           <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
             <div>
-              <CardTitle className="flex items-center gap-2"><GitCompareArrows className="h-5 w-5 text-primary" />Comparaci?n entre fechas</CardTitle>
-              <CardDescription>Compara estad?sticas de dos fechas para un contaminante.</CardDescription>
+              <CardTitle className="flex items-center gap-2"><GitCompareArrows className="h-5 w-5 text-primary" />Comparación entre fechas</CardTitle>
+              <CardDescription>Compara estadísticas de dos fechas para un contaminante.</CardDescription>
             </div>
             <Button variant="ghost" onClick={() => refetchComp()} leftIcon={<RefreshCw className="h-4 w-4" />}>Actualizar</Button>
           </div>
@@ -197,9 +197,9 @@ export function AnalyticsPage() {
           {compLoading ? (
             <Skeleton className="h-[320px] w-full" />
           ) : compError ? (
-            <EmptyState icon={GitCompareArrows} title="No se pudo cargar la comparaci?n" description="Verifica las fechas seleccionadas." action={<Button variant="secondary" onClick={() => refetchComp()}>Reintentar</Button>} />
+            <EmptyState icon={GitCompareArrows} title="No se pudo cargar la comparación" description="Verifica las fechas seleccionadas." action={<Button variant="secondary" onClick={() => refetchComp()}>Reintentar</Button>} />
           ) : !comparison ? (
-            <EmptyState icon={GitCompareArrows} title="Sin comparaci?n" description="Selecciona fechas para comparar." />
+            <EmptyState icon={GitCompareArrows} title="Sin comparación" description="Selecciona fechas para comparar." />
           ) : (
             <div className="grid gap-6 xl:grid-cols-[1.5fr_1fr]">
               <div className="h-[320px] w-full">
@@ -224,8 +224,8 @@ export function AnalyticsPage() {
                   <p className="text-sm font-medium text-fg mb-3">Delta (fecha 2 - fecha 1)</p>
                   <div className="space-y-2 text-sm">
                     <div className="flex justify-between"><span className="text-fg-muted">Promedio</span><span className="font-medium tabular-nums text-fg">{comparison.delta.avg === null ? '?' : formatNumber(comparison.delta.avg)}</span></div>
-                    <div className="flex justify-between"><span className="text-fg-muted">M?nimo</span><span className="font-medium tabular-nums text-fg">{comparison.delta.min === null ? '?' : formatNumber(comparison.delta.min)}</span></div>
-                    <div className="flex justify-between"><span className="text-fg-muted">M?ximo</span><span className="font-medium tabular-nums text-fg">{comparison.delta.max === null ? '?' : formatNumber(comparison.delta.max)}</span></div>
+                    <div className="flex justify-between"><span className="text-fg-muted">Mínimo</span><span className="font-medium tabular-nums text-fg">{comparison.delta.min === null ? '?' : formatNumber(comparison.delta.min)}</span></div>
+                    <div className="flex justify-between"><span className="text-fg-muted">Máximo</span><span className="font-medium tabular-nums text-fg">{comparison.delta.max === null ? '?' : formatNumber(comparison.delta.max)}</span></div>
                     <div className="flex justify-between"><span className="text-fg-muted">Conteo</span><span className="font-medium tabular-nums text-fg">{comparison.delta.count}</span></div>
                   </div>
                 </div>
@@ -243,8 +243,8 @@ export function AnalyticsPage() {
       <Card>
         <CardHeader className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <CardTitle className="flex items-center gap-2"><ThermometerSun className="h-5 w-5 text-amber-400" />Correlaci?n meteorol?gica (RF-05.7)</CardTitle>
-            <CardDescription>Temperatura (?C) vs PM2.5 (?g/m?) por d?a. Usa los filtros de estaci?n/rango de la serie temporal.</CardDescription>
+            <CardTitle className="flex items-center gap-2"><ThermometerSun className="h-5 w-5 text-amber-400" />Correlación meteorológica (RF-05.7)</CardTitle>
+            <CardDescription>Temperatura (°C) vs PM2.5 (µg/m³) por día. Usa los filtros de estación/rango de la serie temporal.</CardDescription>
           </div>
           <Button variant="ghost" onClick={() => corrQuery.refetch()} leftIcon={<RefreshCw className={`h-4 w-4 ${corrQuery.isFetching ? 'animate-spin' : ''}`} />}>Actualizar</Button>
         </CardHeader>
@@ -252,21 +252,21 @@ export function AnalyticsPage() {
           {corrQuery.isLoading ? (
             <Skeleton className="h-[340px] w-full" />
           ) : corrQuery.isError ? (
-            <EmptyState icon={ThermometerSun} title="No se pudo cargar la correlaci?n" description="Verifica la conexi?n o el rango seleccionado." action={<Button variant="secondary" onClick={() => corrQuery.refetch()}>Reintentar</Button>} />
+            <EmptyState icon={ThermometerSun} title="No se pudo cargar la correlación" description="Verifica la conexión o el rango seleccionado." action={<Button variant="secondary" onClick={() => corrQuery.refetch()}>Reintentar</Button>} />
           ) : (corrQuery.data?.length ?? 0) === 0 ? (
-            <EmptyState icon={ThermometerSun} title="Sin datos para correlaci?n" description="No hay meteorolog?a y/o mediciones PM2.5 en el rango seleccionado." />
+            <EmptyState icon={ThermometerSun} title="Sin datos para correlación" description="No hay meteorología y/o mediciones PM2.5 en el rango seleccionado." />
           ) : (
             <div className="h-[340px] w-full">
               <ResponsiveContainer width="100%" height="100%">
                 <ComposedChart data={corrQuery.data} margin={{ top: 10, right: 20, left: 0, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" stroke="rgba(148,163,184,0.2)" />
                   <XAxis dataKey="day" tick={{ fontSize: 12 }} />
-                  <YAxis yAxisId="left" tick={{ fontSize: 12 }} label={{ value: 'PM2.5 (?g/m?)', angle: -90, position: 'insideLeft', style: { fontSize: 11 } }} />
-                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} label={{ value: 'Temp (?C)', angle: 90, position: 'insideRight', style: { fontSize: 11 } }} />
+                  <YAxis yAxisId="left" tick={{ fontSize: 12 }} label={{ value: 'PM2.5 (µg/m³)', angle: -90, position: 'insideLeft', style: { fontSize: 11 } }} />
+                  <YAxis yAxisId="right" orientation="right" tick={{ fontSize: 12 }} label={{ value: 'Temp (°C)', angle: 90, position: 'insideRight', style: { fontSize: 11 } }} />
                   <Tooltip />
                   <Legend />
-                  <Bar yAxisId="left" dataKey="pm25" name="PM2.5 (?g/m?)" fill="#22D3EE" radius={[4,4,0,0]} />
-                  <Line yAxisId="right" type="monotone" dataKey="temperatura" name="Temperatura (?C)" stroke="#F59E0B" strokeWidth={2.5} dot={{ r: 3 }} />
+                  <Bar yAxisId="left" dataKey="pm25" name="PM2.5 (µg/m³)" fill="#22D3EE" radius={[4,4,0,0]} />
+                  <Line yAxisId="right" type="monotone" dataKey="temperatura" name="Temperatura (°C)" stroke="#F59E0B" strokeWidth={2.5} dot={{ r: 3 }} />
                 </ComposedChart>
               </ResponsiveContainer>
             </div>

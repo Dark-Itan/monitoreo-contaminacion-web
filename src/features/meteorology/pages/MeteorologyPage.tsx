@@ -61,7 +61,7 @@ export function MeteorologyPage() {
         <CardContent>
           {isError ? (
             <EmptyState icon={CloudSun} title="No se pudieron cargar los registros" description="Ocurrió un error al consultar la API." action={<Button variant="secondary" onClick={() => refetch()}>Reintentar</Button>} />
-          ) : isLoading ? (
+          ) : (isLoading || isFetching) ? (
             <div className="space-y-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-10 w-full" />)}</div>
           ) : (
             <Table>

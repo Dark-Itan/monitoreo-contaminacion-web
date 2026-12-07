@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import Map, { Marker, NavigationControl, Source, Layer } from 'react-map-gl/maplibre'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Globe, MapPin, Pencil, Plus, Save, Trash2, X } from 'lucide-react'
+import { Globe, MapPin, Pencil, Plus, Save, Trash2, X, RefreshCw } from 'lucide-react'
 import { toast } from 'sonner'
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
@@ -140,10 +140,10 @@ export function GeographyPage() {
                 <CardTitle>Puntos</CardTitle>
                 <CardDescription>{points.length} registrados</CardDescription>
               </div>
-              <Button variant="ghost" size="sm" onClick={() => pointsQuery.refetch()}>Actualizar</Button>
+              <Button variant="ghost" size="sm" onClick={() => pointsQuery.refetch()} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${pointsQuery.isFetching ? 'animate-spin' : ''}`} />Actualizar</Button>
             </CardHeader>
             <CardContent>
-              {pointsQuery.isLoading ? <Skeleton className="h-24 w-full" /> : points.length === 0 ? (
+              {(pointsQuery.isLoading || pointsQuery.isFetching) ? <Skeleton className="h-24 w-full" /> : points.length === 0 ? (
                 <EmptyState icon={MapPin} title="Sin puntos" description="Crea el primer punto geográfico." className="py-6" />
               ) : (
                 <Table>
@@ -178,7 +178,7 @@ export function GeographyPage() {
             </div>
             <div className="flex gap-2">
               <Button variant={drawing ? 'secondary' : 'outline'} size="sm" onClick={() => setDrawing((v) => !v)}>{drawing ? 'Dibujando…' : 'Dibujar polígono'}</Button>
-              <Button variant="ghost" size="sm" onClick={() => polysQuery.refetch()}>Actualizar</Button>
+              <Button variant="ghost" size="sm" onClick={() => { pointsQuery.refetch(); polysQuery.refetch(); }} className="gap-1"><RefreshCw className={`h-3.5 w-3.5 ${(pointsQuery.isFetching || polysQuery.isFetching) ? 'animate-spin' : ''}`} />Actualizar</Button>
             </div>
           </CardHeader>
           <CardContent className="space-y-3">
@@ -186,7 +186,7 @@ export function GeographyPage() {
               <Input label="Nombre del polígono" value={polyName} onChange={(e) => setPolyName(e.target.value)} />
               <div className="flex items-end gap-2">
                 <Button variant="secondary" onClick={savePolygon} loading={createPoly.isPending} leftIcon={<Save className="h-4 w-4" />}>Guardar</Button>
-                <Button variant="ghost" onClick={() => setVertices([])}>Limpiar</Button>
+                <Button variant="ghost" onClick={() => { setVertices([]); setPolyName('Zona de estudio'); setDrawing(false); }}>Limpiar</Button>
               </div>
             </div>
             <div className="text-xs text-fg-muted">Vértices: {vertices.length} {vertices.length >= 3 ? '(listo para guardar)' : '(mínimo 3)'}</div>

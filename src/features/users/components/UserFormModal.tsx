@@ -73,6 +73,7 @@ export function UserFormModal({ open, onClose }: UserFormModalProps) {
             label="Correo electrónico"
             type="email"
             placeholder="usuario@aeris.com"
+            autoComplete="off"
             error={form.formState.errors.email?.message}
             required
             {...form.register('email')}

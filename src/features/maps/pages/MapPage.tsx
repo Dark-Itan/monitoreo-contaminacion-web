@@ -58,7 +58,7 @@ function DeckGLOverlay(props: { layers: any[]; getTooltip: any }) {
 }
 
 // @deck.gl/mapbox lee map.transform.height (API interna de MapLibre). Algunas
-// versiones no la exponen; proveemos un shim mÃ­nimo para evitar el crash.
+// versiones no la exponen; proveemos un shim mínimo para evitar el crash.
 function ensureMapTransform(map: any) {
   if (map.transform && typeof map.transform.height === 'number') return
   const canvas = map.getCanvas?.()
@@ -380,7 +380,7 @@ export function MapPage() {
                 return { text: `${object.name}\n${POLLUTANT_LABELS[pollutant]}: ${Number(object.value).toFixed(2)}` }
               }
               if (object.max_value !== undefined) {
-                return { text: `Zona crÃ­tica\nMÃ¡x: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
+                return { text: `Zona crítica\nMáx: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
               }
               return null
             }}
@@ -398,7 +398,7 @@ export function MapPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-fg">Filtros del mapa</p>
-                <p className="text-[11px] text-fg-muted truncate">Heatmap y zonas crÃ­ticas</p>
+                <p className="text-[11px] text-fg-muted truncate">Heatmap y zonas críticas</p>
               </div>
             </div>
             <Button variant="ghost" size="icon-sm" onClick={() => setPanelOpen((v) => !v)} aria-label="Mostrar/ocultar panel">
@@ -413,9 +413,9 @@ export function MapPage() {
                 <Input label="Fecha (UTC)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
                 <Input label="Hora (UTC)" type="number" min={0} max={23} placeholder="Todas" value={hour} onChange={(e) => setHour(e.target.value)} />
               </div>
-              <Select label="MÃ©todo de interpolaciÃ³n" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
-              <Input label="ResoluciÃ³n (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
-              <Input label="Umbral zona crÃ­tica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
+              <Select label="Método de interpolación" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
+              <Input label="Resolución (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
+              <Input label="Umbral zona crítica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
 
               <div className="flex items-center gap-2 pt-1">
                 <label className="flex items-center gap-2 text-sm text-fg-muted cursor-pointer">
@@ -485,8 +485,8 @@ export function MapPage() {
               <div className="h-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-yellow-300 via-orange-400 to-red-500" />
               <div className="mt-1 flex justify-between text-[10px] text-fg-muted"><span>Bajo</span><span>Alto</span></div>
             </div>
-            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />EstaciÃ³n de monitoreo</div>
-            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crÃ­tica (centroide)</div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />Estación de monitoreo</div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crítica (centroide)</div>
           </div>
         </Card>
       </div>
