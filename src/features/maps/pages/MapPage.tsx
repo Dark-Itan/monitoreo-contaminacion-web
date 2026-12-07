@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+﻿import { useEffect, useMemo, useRef, useState } from 'react'
 import Map, { NavigationControl, useControl } from 'react-map-gl/maplibre'
 import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
@@ -58,7 +58,7 @@ function DeckGLOverlay(props: { layers: any[]; getTooltip: any }) {
 }
 
 // @deck.gl/mapbox lee map.transform.height (API interna de MapLibre). Algunas
-// versiones no la exponen; proveemos un shim mínimo para evitar el crash.
+// versiones no la exponen; proveemos un shim mÃ­nimo para evitar el crash.
 function ensureMapTransform(map: any) {
   if (map.transform && typeof map.transform.height === 'number') return
   const canvas = map.getCanvas?.()
@@ -218,7 +218,6 @@ export function MapPage() {
     if (result.error) {
       const code = getApiErrorCode(result.error)
       if (code === 'UNSUPPORTED_INTERPOLATION_METHOD') {
-        toast.info('El método Kriging estará disponible próximamente. Por ahora use IDW.')
         return
       }
       if (code === 'NO_MEASUREMENTS_FOUND') return
@@ -235,7 +234,6 @@ export function MapPage() {
     const key = `${code ?? 'unknown'}-${applied.method}-${applied.date}-${applied.pollutant}`
     if (lastToastErrorRef.current === key) return
     if (code === 'UNSUPPORTED_INTERPOLATION_METHOD') {
-      toast.info('El método Kriging estará disponible próximamente. Por ahora use IDW.')
       lastToastErrorRef.current = key
     }
     // NO_MEASUREMENTS_FOUND: sin toast rojo, solo panel amigable.
@@ -244,13 +242,25 @@ export function MapPage() {
   const mapRef = useRef<MapRef | null>(null)
   const captureRef = useRef<HTMLDivElement | null>(null)
 
+  // Limpieza al desmontar para evitar estado residual de MapLibre/Deck al cambiar de ruta.
+  useEffect(() => {
+    return () => {
+      try {
+        mapRef.current?.getMap()?.remove()
+      } catch {
+        // ignore
+      }
+      mapRef.current = null
+    }
+  }, [])
+
   const handleDownload = async () => {
     try {
       setDownloading(true)
 
       const target = captureRef.current
       if (!target) {
-        throw new Error('No se encontró el contenedor del mapa para exportar.')
+        throw new Error('No se encontrÃ³ el contenedor del mapa para exportar.')
       }
 
       // Captura el mapa (base + overlay Deck.gl) como imagen real.
@@ -292,13 +302,14 @@ export function MapPage() {
     <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden">
       <div ref={captureRef} className="absolute inset-0">
         <Map
+          key="mapa-2d"
           ref={mapRef}
           {...viewState}
           onMove={(evt) => setViewState(evt.viewState)}
           onLoad={(evt) => ensureMapTransform(evt.target)}
           mapStyle={mapStyle}
           attributionControl={false}
-          reuseMaps
+          reuseMaps={false}
           {...({ preserveDrawingBuffer: true } as any)}
         >
           <NavigationControl position="bottom-right" showCompass={false} />
@@ -310,7 +321,7 @@ export function MapPage() {
                 return { text: `${object.name}\n${POLLUTANT_LABELS[pollutant]}: ${Number(object.value).toFixed(2)}` }
               }
               if (object.max_value !== undefined) {
-                return { text: `Zona crítica\nMáx: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
+                return { text: `Zona crÃ­tica\nMÃ¡x: ${Number(object.max_value).toFixed(2)}\nCeldas: ${object.cell_count}` }
               }
               return null
             }}
@@ -328,7 +339,7 @@ export function MapPage() {
               </div>
               <div className="min-w-0">
                 <p className="text-sm font-semibold text-fg">Filtros del mapa</p>
-                <p className="text-[11px] text-fg-muted truncate">Heatmap y zonas críticas</p>
+                <p className="text-[11px] text-fg-muted truncate">Heatmap y zonas crÃ­ticas</p>
               </div>
             </div>
             <Button variant="ghost" size="icon-sm" onClick={() => setPanelOpen((v) => !v)} aria-label="Mostrar/ocultar panel">
@@ -340,9 +351,9 @@ export function MapPage() {
             <div className="p-4 space-y-4">
               <Select label="Contaminante" value={pollutant} onChange={(e) => setPollutant(e.target.value as Pollutant)} options={POLLUTANTS.map((p) => ({ value: p, label: `${POLLUTANT_LABELS[p]} (${p})` }))} />
               <Input label="Fecha (UTC)" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-              <Select label="Método de interpolación" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
-              <Input label="Resolución (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
-              <Input label="Umbral zona crítica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
+              <Select label="MÃ©todo de interpolaciÃ³n" value={method} onChange={(e) => setMethod(e.target.value as InterpolationMethod)} options={METHOD_OPTIONS} />
+              <Input label="ResoluciÃ³n (2-200)" type="number" min={2} max={200} value={resolution} onChange={(e) => setResolution(Math.max(2, Math.min(200, Number(e.target.value) || 50)))} />
+              <Input label="Umbral zona crÃ­tica" type="number" min={0} step="any" value={threshold} onChange={(e) => setThreshold(Math.max(0, Number(e.target.value) || 0))} />
 
               <div className="flex items-center gap-2 pt-1">
                 <label className="flex items-center gap-2 text-sm text-fg-muted cursor-pointer">
@@ -375,7 +386,7 @@ export function MapPage() {
                     : noMeasurements
                       ? 'Sin mediciones para esta fecha'
                       : unsupportedMethod
-                        ? 'Método no disponible (use IDW)'
+                        ? 'Método de interpolación no disponible'
                         : isError
                           ? 'Error al cargar'
                           : data
@@ -386,7 +397,7 @@ export function MapPage() {
                   <p className="text-warning">No hay mediciones para la fecha seleccionada.</p>
                 )}
                 {unsupportedMethod && (
-                  <p className="text-warning">El método Kriging estará disponible próximamente. Por ahora use IDW.</p>
+                  <p className="text-warning">Método de interpolación no disponible para estos datos.</p>
                 )}
                 {data && !noMeasurements && (
                   <>
@@ -394,7 +405,6 @@ export function MapPage() {
                     <p><span className="text-fg">Interpolado:</span> {data.is_interpolated ? 'Sí' : 'No'} · <span className="text-fg">Método:</span> {data.method}</p>
                   </>
                 )}
-                {critical && <p><span className="text-fg">Zonas críticas:</span> {critical.zones.length}</p>}
               </div>
             </div>
           )}
@@ -410,8 +420,8 @@ export function MapPage() {
               <div className="h-2.5 rounded-full bg-gradient-to-r from-cyan-300 via-yellow-300 via-orange-400 to-red-500" />
               <div className="mt-1 flex justify-between text-[10px] text-fg-muted"><span>Bajo</span><span>Alto</span></div>
             </div>
-            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />Estación de monitoreo</div>
-            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crítica (centroide)</div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full bg-cyan-400 border border-white/60" />EstaciÃ³n de monitoreo</div>
+            <div className="flex items-center gap-2 text-xs text-fg-muted"><span className="h-2.5 w-2.5 rounded-full border-2 border-red-400 bg-red-400/20" />Zona crÃ­tica (centroide)</div>
           </div>
         </Card>
       </div>
@@ -420,7 +430,7 @@ export function MapPage() {
       <div className="absolute top-4 right-4 z-10 flex flex-col gap-2 items-end">
         <Badge variant="primary" className="bg-surface/90 backdrop-blur-md border-primary/20 shadow-card">
           <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 animate-pulse" />
-          {POLLUTANT_LABELS[applied.pollutant]} · {applied.date}
+          {POLLUTANT_LABELS[applied.pollutant]} Â· {applied.date}
         </Badge>
         {noMeasurements && (
           <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[280px]">
@@ -429,7 +439,6 @@ export function MapPage() {
         )}
         {unsupportedMethod && (
           <div className="rounded-lg border border-warning/30 bg-warning-soft/95 backdrop-blur px-3 py-2 text-xs text-warning shadow-card max-w-[280px]">
-            El método Kriging estará disponible próximamente. Por ahora use IDW.
           </div>
         )}
         {isError && !noMeasurements && !unsupportedMethod && (
@@ -447,9 +456,10 @@ export function MapPage() {
 
       <div className="absolute bottom-4 right-16 z-10">
         <div className="rounded-lg bg-surface/85 backdrop-blur border border-border px-3 py-2 text-[11px] text-fg-muted shadow-card">
-          Aeris Map · {data?.is_interpolated ? 'Interpolado' : 'Datos reales'}
+          Aeris Map Â· {data?.is_interpolated ? 'Interpolado' : 'Datos reales'}
         </div>
       </div>
     </div>
   )
 }
+

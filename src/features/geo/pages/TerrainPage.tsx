@@ -4,6 +4,7 @@ import type { MapRef } from 'react-map-gl/maplibre'
 import { MapboxOverlay } from '@deck.gl/mapbox'
 import { TerrainLayer } from '@deck.gl/geo-layers'
 import { ColumnLayer, ScatterplotLayer, TextLayer } from '@deck.gl/layers'
+import { AmbientLight, DirectionalLight, LightingEffect } from '@deck.gl/core'
 import { ArrowLeft, Mountain, RotateCcw, Info } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -31,9 +32,18 @@ function ensureMapTransform(map: unknown): void {
   }
 }
 
-function DeckOverlay(props: { layers: unknown[] }) {
+const ambientLight = new AmbientLight({ color: [255, 255, 255], intensity: 0.75 })
+const dirLight = new DirectionalLight({
+  color: [255, 255, 255],
+  intensity: 1.2,
+  direction: [-3, -9, -1],
+  _shadow: false,
+})
+const lightingEffect = new LightingEffect({ ambientLight, dirLight })
+
+function DeckOverlay(props: { layers: unknown[]; effects?: unknown[] }) {
   const overlay = useControl(() => new MapboxOverlay({ interleaved: false, layers: [] }))
-  overlay.setProps({ layers: props.layers as never[] })
+  overlay.setProps({ layers: props.layers as never[], effects: (props.effects ?? []) as never[] })
   return null
 }
 
@@ -138,10 +148,10 @@ type StationPoint = StationResponse & { elevation: number }
 
 const DEFAULT_VIEW = {
   longitude: -93.1156,
-  latitude: 16.76,
-  zoom: 11.3,
-  pitch: 55,
-  bearing: -20,
+  latitude: 16.755,
+  zoom: 11.6,
+  pitch: 60,
+  bearing: -25,
 }
 
 export function TerrainPage() {
@@ -152,6 +162,18 @@ export function TerrainPage() {
   const [error, setError] = useState<string | null>(null)
   const [viewState, setViewState] = useState(DEFAULT_VIEW)
   const mapRef = useRef<MapRef | null>(null)
+
+  // Limpieza al desmontar para evitar estado residual de MapLibre/Deck al cambiar de ruta.
+  useEffect(() => {
+    return () => {
+      try {
+        mapRef.current?.getMap()?.remove()
+      } catch {
+        // ignore
+      }
+      mapRef.current = null
+    }
+  }, [])
 
   useEffect(() => {
     let mounted = true
@@ -196,9 +218,11 @@ export function TerrainPage() {
       texture,
       bounds: [elevation.bounds.min_lon, elevation.bounds.min_lat, elevation.bounds.max_lon, elevation.bounds.max_lat],
       elevationDecoder: { rScaler: 256, gScaler: 1, bScaler: 1 / 256, offset: -32768 },
-      meshMaxError: 4,
+      meshMaxError: 2,
       color: [255, 255, 255],
+      material: { ambient: 0.6, diffuse: 0.9, shininess: 32, specularColor: [60, 60, 60] },
       operation: 'terrain+draw',
+      pickable: false,
     })
   }, [elevation])
 
@@ -209,14 +233,13 @@ export function TerrainPage() {
       pickable: true,
       extruded: true,
       diskResolution: 12,
-      radius: 280,
+      radius: 260,
       elevationScale: 1,
       getPosition: (d) => [d.lon, d.lat],
       getFillColor: [34, 211, 238, 230],
-      getLineColor: [255, 255, 255],
+      getLineColor: [255, 255, 255, 200],
       lineWidthMinPixels: 1,
-      getElevation: (d) => d.elevation + 120,
-      offset: [0, 0],
+      getElevation: (d) => Math.max(d.elevation, 0) + 350,
     })
   }, [stationPoints])
 
@@ -226,7 +249,7 @@ export function TerrainPage() {
       data: stationPoints,
       pickable: true,
       radiusUnits: 'meters',
-      getPosition: (d) => [d.lon, d.lat, d.elevation + 120],
+      getPosition: (d) => [d.lon, d.lat, Math.max(d.elevation, 0) + 350],
       getRadius: 220,
       getFillColor: [245, 158, 11, 255],
       getLineColor: [255, 255, 255],
@@ -239,14 +262,14 @@ export function TerrainPage() {
     return new TextLayer<StationPoint>({
       id: 'stations-3d-labels',
       data: stationPoints,
-      getPosition: (d) => [d.lon, d.lat, d.elevation + 180],
+      getPosition: (d) => [d.lon, d.lat, Math.max(d.elevation, 0) + 420],
       getText: (d) => `${d.name} (${Math.round(d.elevation)} m)`,
       getSize: 12,
       getColor: [255, 255, 255, 255],
       getTextAnchor: 'middle',
       getAlignmentBaseline: 'bottom',
       background: true,
-      getBackgroundColor: [15, 23, 42, 200],
+      getBackgroundColor: [15, 23, 42, 210],
       backgroundPadding: [6, 3],
       fontFamily: 'Inter, Arial, sans-serif',
       billboard: true,
@@ -278,17 +301,18 @@ export function TerrainPage() {
     <div className="relative -m-4 sm:-m-6 lg:-m-8 h-[calc(100vh-4rem)] overflow-hidden">
       <div className="absolute inset-0">
         <Map
+          key="terreno-3d"
           ref={mapRef}
           {...viewState}
           onMove={(evt) => setViewState(evt.viewState)}
           onLoad={(evt) => ensureMapTransform(evt.target)}
           mapStyle={mapStyle}
           attributionControl={false}
-          reuseMaps
-          maxPitch={75}
+          reuseMaps={false}
+          maxPitch={80}
         >
           <NavigationControl position="bottom-right" visualizePitch />
-          <DeckOverlay layers={layers} />
+          <DeckOverlay layers={layers} effects={[lightingEffect]} />
         </Map>
       </div>
 

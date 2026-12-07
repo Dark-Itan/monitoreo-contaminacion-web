@@ -318,11 +318,12 @@ export function DashboardPage() {
           <CardContent>
             <div className="relative rounded-xl border border-border bg-surface-2 overflow-hidden h-48 mb-4">
               <MapGL
+                key="dashboard-mini-map"
                 initialViewState={miniView}
                 mapStyle={miniMapStyle}
                 interactive={false}
                 attributionControl={false}
-                reuseMaps
+                reuseMaps={false}
                 style={{ width: '100%', height: '100%' }}
               >
                 {activeStations.map((station) => (
