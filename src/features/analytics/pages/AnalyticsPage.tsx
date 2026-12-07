@@ -18,7 +18,7 @@ import { toast } from 'sonner'
 import { getApiErrorMessage } from '@/api/client'
 import { useComparison, useSeries } from '../hooks/useAnalytics'
 import { downloadReportPdf } from '../api/analytics.api'
-import { listMeteorology } from '@/features/meteorology/api/meteorology.api'
+import { listMeteo } from '@/features/meteorology/api/meteorology.api'
 import { listMeasurements } from '@/features/measurements/api/measurements.api'
 
 function today() { return new Date().toISOString().slice(0, 10) }
@@ -71,14 +71,16 @@ export function AnalyticsPage() {
       const fromIso = from ? new Date(from).toISOString() : undefined
       const toIso = to ? new Date(to).toISOString() : undefined
       const [meteo, meas] = await Promise.all([
-        listMeteorology({ station_id: stationId || undefined, from: fromIso, to: toIso, page: 1, size: 100 }),
+        listMeteo({ station_id: stationId || undefined, from: fromIso, to: toIso }),
         listMeasurements({ station_id: stationId || undefined, pollutant: 'PM25', from: fromIso, to: toIso, page: 1, size: 100 }),
       ])
       const byDay: Record<string, { day: string; tempSum: number; tempN: number; pmSum: number; pmN: number }> = {}
-      for (const m of meteo.items ?? []) {
-        const day = String(m.measured_at).slice(0, 10)
+      for (const m of meteo ?? []) {
+        const anyM = m as any
+        const day = String(anyM.recorded_at ?? anyM.measured_at ?? '').slice(0, 10)
+        if (!day) continue
         byDay[day] ??= { day, tempSum: 0, tempN: 0, pmSum: 0, pmN: 0 }
-        if (typeof m.temperature_c === 'number') { byDay[day].tempSum += m.temperature_c; byDay[day].tempN += 1 }
+        if (typeof anyM.temperature_c === 'number') { byDay[day].tempSum += anyM.temperature_c; byDay[day].tempN += 1 }
       }
       for (const m of meas.items ?? []) {
         const day = String(m.measured_at).slice(0, 10)
